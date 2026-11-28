@@ -12,6 +12,7 @@ import {vistaCaptaciones} from './vistas/captaciones.js';
 import {vistaEstadisticas} from './vistas/estadisticas.js';
 import {vistaIncidencias, vistaAvisarIncidencia} from './vistas/incidencias.js';
 import {vistaKO} from './vistas/ko.js';
+import {vistaEnfriados} from './vistas/enfriados.js';
 import {vistaReagendar} from './vistas/reagendar.js';
 import {vistaSinEnviar} from './vistas/sinenviar.js';
 import {vistaControlSub} from './vistas/controlsub.js';
@@ -63,6 +64,7 @@ const VISTAS = {
   calfechas:    {titulo: 'Calendario FECHAS aerotermia y fotovoltaica', pinta: vistaCalFechas, permiso: 'calfechas'},
   clientes:     {titulo: 'Clientes',           pinta: vistaClientes},
   ko:           {titulo: 'Clientes KO',        pinta: vistaKO},
+  enfriados:    {titulo: 'Clientes en frío',   pinta: vistaEnfriados},
   reagendar:    {titulo: 'Por reagendar',      pinta: vistaReagendar},
   sinenviar:    {titulo: 'Proyectos sin enviar', pinta: vistaSinEnviar,  permiso: 'sinenviar'},
   fichas:       {titulo: 'Tablero de fichas', pinta: vistaTableroFichas},
@@ -126,6 +128,7 @@ function menuDe(rol) {
       {grupo: 'Mis clientes'},
       {id: 'clientes', et: 'Mis clientes', ico: '☰'},
       {id: 'ko', et: 'Clientes KO', ico: '✕'},
+      {id: 'enfriados', et: 'Clientes en frío', ico: '❄'},
       {id: 'fichas', et: 'Tablero de fichas', ico: '▥'},
       {id: 'captaciones', et: 'Mis captaciones', ico: '⚑'},
       {id: 'reagendar', et: 'Por reagendar', ico: '↻'},
@@ -156,6 +159,7 @@ function menuDe(rol) {
       {grupo: 'Clientes y ventas'},
       {id: 'clientes', et: 'Mis clientes', ico: '☰'},
       {id: 'ko', et: 'Clientes KO', ico: '✕'},
+      {id: 'enfriados', et: 'Clientes en frío', ico: '❄'},
       {id: 'captaciones', et: 'Captaciones', ico: '⚑'},
       {id: 'fichas', et: 'Tablero de fichas', ico: '▥'},
       {id: 'cotizador', et: 'Cotizador', ico: '€'},
@@ -183,6 +187,7 @@ function menuDe(rol) {
     {grupo: 'Clientes y ventas'},
     {id: 'clientes', et: 'Clientes', ico: '☰'},
     {id: 'ko', et: 'Clientes KO', ico: '✕'},
+      {id: 'enfriados', et: 'Clientes en frío', ico: '❄'},
     {id: 'visitas', et: 'Visitas de los comerciales', ico: '✔'},
     {id: 'sinenviar', et: 'Proyectos sin enviar', ico: '✉'},
     {id: 'captaciones', et: 'Captaciones', ico: '⚑'},

@@ -94,6 +94,10 @@ function accGuardarCliente_(array $u, array $p): array {
     $faltaOp = false;
     if (txt_($cambios['estado'] ?? '') !== '' && !mismo_($cambios['estado'], $actual['estado']) && function_exists('cerrarTareasPorEstado_')) {
       cerrarTareasPorEstado_($u, $r, $cambios['estado']);
+      /* Sale del frío a mano: se borra la marca del enfriado automático (enfriar.php). */
+      if (normal_($actual['estado'] ?? '') === 'frio' && normal_($cambios['estado']) !== 'frio' && txt_($actual['frio_fecha'] ?? '') !== '') {
+        actualizar_('CLIENTES', $d['id'], ['frio_fecha' => '', 'frio_estado_previo' => '', 'frio_motivo' => '']);
+      }
       if (in_array(normal_($cambios['estado']), ['propuesta', 'negociando', 'ganado'], true) && !clienteConOperacionValorada_($d['id'])) {
         $faltaOp = true;
         avisarFaltaOperacion_($u, $r, normal_($cambios['estado']));

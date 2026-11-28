@@ -29,6 +29,8 @@ function tareasCron_(): array {
     ['casar_0710',      [1, 2, 3, 4, 5, 6, 7], '07:10', fn() => autoCasarCron_()],
     ['portal_0815',     [1, 2, 3, 4, 5, 6, 7], '08:15', fn() => portalExtraDiario_()],
     ['casar_2140',      [1, 2, 3, 4, 5, 6, 7], '21:40', fn() => autoCasarCron_()],
+    /* 28/11/2026 (Nando): pendientes sin novedades en 3 meses → «En frío»; negociando parado → recordatorio */
+    ['enfriar_0640',    [1, 2, 3, 4, 5, 6, 7], '06:40', fn() => enfriarCron_()],
   ];
 }
 
