@@ -231,7 +231,7 @@ function accEstadisticas_(array $u, array $p): array {
   $hoy = preg_match('/^\d{4}-\d{2}-\d{2}$/', txt_($p['hoy'] ?? '')) ? txt_($p['hoy']) : hoyISO_();
   $usuarios = array_values(array_filter(leer_('USUARIOS'), fn($x) => normal_($x['activo']) === 'si'));
   $captadores = array_values(array_filter($usuarios, fn($x) => normal_($x['rol']) === 'captador'));
-  $comerciales = array_values(array_filter($usuarios, fn($x) => normal_($x['rol']) === 'comercial'));
+  $comerciales = array_values(array_filter($usuarios, fn($x) => esComercial_($x)));
   $sucesos = sucesosEstadistica_();
   $idsCapt = array_map(fn($x) => txt_($x['id']), $captadores);
   $idsCom = array_map(fn($x) => txt_($x['id']), $comerciales);

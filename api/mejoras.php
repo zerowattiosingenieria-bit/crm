@@ -239,7 +239,7 @@ function accAgendaHuecos_(array $u, array $p): array {
   $desde = txt_($p['desde'] ?? '') ?: hoyISO_();
   $hasta = txt_($p['hasta'] ?? '') ?: sumarDias_($desde, 6);
   $comerciales = array_map(fn($x) => ['id' => $x['id'], 'nombre' => $x['nombre']],
-    filtrar_('USUARIOS', fn($x) => normal_($x['rol']) === 'comercial' && normal_($x['activo']) === 'si'));
+    filtrar_('USUARIOS', fn($x) => esComercial_($x) && normal_($x['activo']) === 'si'));
   $clientes = indexar_(leer_('CLIENTES'), 'id');
   $citas = [];
   foreach (leer_('CAPTACIONES') as $c) {

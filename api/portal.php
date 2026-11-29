@@ -760,7 +760,7 @@ function portalTerminar_(array $c, array $p): array {
   portalEvento_($o, $c, 'terminada', 'Instalación terminada' . (txt_($p['nota'] ?? '') !== '' ? ' · ' . txt_($p['nota']) : ''), true);
   $cli = buscar1_('CLIENTES', fn($x) => mismo_($x['id'], $o['cliente_id'])) ?: [];
   /* No se toca la operación: dirección revisa y cambia el estado. */
-  $fernando = buscar1_('USUARIOS', fn($u) => normal_($u['email']) === normal_(portalCorreoEscalado_()));
+  $fernando = buscar1_('USUARIOS', fn($u) => normal_($u['email']) === normal_(portalCorreoEscalado_()) && normal_($u['activo'] ?? 'si') !== 'no');
   insertar_('TAREAS', ['creado' => ahora_(), 'creado_por' => $c['id'], 'area' => 'direccion', 'usuario_id' => $fernando['id'] ?? '',
     'titulo' => 'Revisar obra terminada · ' . txt_($cli['nombre'] ?? '') . ' (' . (PORTAL_ESPECIALIDADES[normal_($o['especialidad'])] ?? '') . ')',
     'detalle' => 'La subcontrata ' . (txt_($c['empresa']) ?: txt_($c['nombre'])) . ' ha marcado la obra ' . $o['id'] . ' como terminada. Revisa fotos y documentos en «Obras de subcontratas», valídala y actualiza el estado de la instalación ' . $o['operacion_id'] . '.',

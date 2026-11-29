@@ -393,6 +393,15 @@ function permisos_(array $u): array {
   return $o;
 }
 
+/** 29/11/2026 (Nando): ¿vende? Comerciales y la dirección que también vende
+ *  (rol admin/superadmin con área «comercial», p. ej. Nando, que es también Fernando). */
+function esComercial_(?array $u): bool {
+  if (!$u) return false;
+  $rol = normal_($u['rol'] ?? '');
+  if ($rol === 'comercial') return true;
+  return in_array($rol, ['admin', 'superadmin'], true) && normal_($u['area'] ?? '') === 'comercial';
+}
+
 function veGantt_(array $u): bool {
   return in_array(txt_($u['id'] ?? ''), defined('GANTT_USUARIOS') ? GANTT_USUARIOS : [], true);
 }

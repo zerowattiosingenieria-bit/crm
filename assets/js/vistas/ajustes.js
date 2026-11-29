@@ -62,7 +62,7 @@ export async function vistaUsuarios({ir, refrescar}) {
     poner(contenedor,
       kpis(
         kpi('Usuarios', miles(usuarios.length), miles(usuarios.filter(u => u.activo === 'si').length) + ' activos'),
-        kpi('Comerciales', miles(usuarios.filter(u => u.rol === 'comercial').length)),
+        kpi('Comerciales', miles(usuarios.filter(u => api.esComercialU(u)).length)),
         kpi('Captadores', miles(usuarios.filter(u => u.rol === 'captador').length)),
         kpi('Coste de personal', eur(usuarios.filter(u => u.activo === 'si')
           .reduce((a, u) => a + num(u.salario_bruto) + num(u.dietas_mes), 0)), 'bruto al mes')

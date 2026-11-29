@@ -130,7 +130,7 @@ function accGuardarCliente_(array $u, array $p): array {
                    '. Pide a dirección que te lo pase.')];
   }
   /* Quien da de alta se queda el cliente, salvo que un jefe diga otra cosa. */
-  if ($u['rol'] === 'comercial') $nuevo['comercial_id'] = $u['id'];
+  if (esComercial_($u)) $nuevo['comercial_id'] = $u['id'];
   if ($u['rol'] === 'captador') { $nuevo['captador_id'] = $u['id']; $nuevo['origen'] = txt_($nuevo['origen'] ?? '') !== '' ? $nuevo['origen'] : 'captacion'; }
   $nuevo['estado'] = txt_($nuevo['estado'] ?? '') !== '' ? $nuevo['estado'] : ($u['rol'] === 'captador' ? 'captado' : 'nuevo');
   $nuevo['fecha_estado'] = hoyISO_();
@@ -488,7 +488,7 @@ function guardarCaptacionSinReglas_(array $u, array $p): array {
             'creado' => ahora_()];
   foreach ($campos as $c) $nueva[$c] = array_key_exists($c, $d) ? $d[$c] : '';
   /* El comercial que da una cita a un cliente suyo se la queda él. */
-  if (txt_($nueva['comercial_id']) === '' && $u['rol'] === 'comercial') $nueva['comercial_id'] = $u['id'];
+  if (txt_($nueva['comercial_id']) === '' && esComercial_($u)) $nueva['comercial_id'] = $u['id'];
   /* 04/11/2026: si el cliente aún no puede dar fecha, la captación queda
      «Pendiente de reagendar» sin fecha, en vez de con una fecha inventada. */
   $sinFecha = txt_($nueva['fecha']) === '' && normal_($nueva['estado_cita']) === 'recontactar';

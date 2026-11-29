@@ -15,7 +15,7 @@ const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m %
 const aMin = s => { const m = txt(s).match(/^(\d{1,2})[:.](\d{2})/); return m ? +m[1] * 60 + +m[2] : -1; };
 
 export function comercialesParaCitas() {
-  return api.estado.usuarios.filter(u => u.rol === 'comercial' && txt(u.activo || 'si') !== 'no')
+  return api.estado.usuarios.filter(u => api.esComercialU(u) && txt(u.activo || 'si') !== 'no')
     .map(u => [u.id, u.nombre]);
 }
 

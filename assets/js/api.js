@@ -282,6 +282,8 @@ export function etiquetaCatalogo(lista, valor) {
 }
 export const opciones = lista => (estado.catalogo || {})[lista] || [];
 
+/* 29/11/2026: comerciales y dirección que también vende (admin con área «comercial», como Nando). */
+export const esComercialU = u => !!u && (u.rol === 'comercial' || (['admin', 'superadmin'].includes(u.rol) && String(u.area || '').toLowerCase() === 'comercial'));
 export const puede = permiso => !!(estado.permisos || {})[permiso];
 export const esDireccion = () => (estado.permisos || {}).alcance === 'todo';
 

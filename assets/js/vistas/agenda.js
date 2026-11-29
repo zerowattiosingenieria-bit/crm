@@ -37,7 +37,7 @@ export async function vistaAgenda({ir, refrescar}) {
     /* Un comercial ve en su agenda las visitas que le han puesto a él (el
        comercial de la cita; si la cita no lo tiene, el del cliente). */
     const idComercial = yo.rol === 'comercial' ? txt(yo.id)
-      : (est.persona && (api.estado.usuarios.find(x => txt(x.id) === est.persona) || {}).rol === 'comercial'
+      : (est.persona && api.esComercialU(api.estado.usuarios.find(x => txt(x.id) === est.persona))
           ? est.persona : '');
 
     /* Seguimientos con fecha */

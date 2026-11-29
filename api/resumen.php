@@ -366,7 +366,7 @@ function accEquipo_(array $u, array $p): array {
   $resumenes = array_map(fn($g) => resumenPersona_($g, $desde, $hasta, true), $gente);
 
   $comerciales = ordenar_(
-    array_values(array_filter($resumenes, fn($r) => ($r['persona']['rol'] ?? '') === 'comercial')),
+    array_values(array_filter($resumenes, fn($r) => esComercial_($r['persona'] ?? null))),
     fn($a, $b) => ($b['importe_vendido'] ?? 0) <=> ($a['importe_vendido'] ?? 0));
   $captadores = ordenar_(
     array_values(array_filter($resumenes, fn($r) => ($r['persona']['rol'] ?? '') === 'captador')),
