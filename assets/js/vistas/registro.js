@@ -99,8 +99,8 @@ const hora = f => txt(f).slice(11, 19);
 /* A quién se refiere una fila: por id si lo lleva, si no por el usuario
    tecleado (los intentos fallidos con un nombre que no existe). */
 function personaDe(r) {
-  const p = api.estado.usuarios.find(u => String(u.id) === String(r.usuario_id)) ||
-            api.estado.usuarios.find(u => normal(u.usuario) === normal(r.usuario));
+  const p = (api.estado.usuariosTodos || api.estado.usuarios).find(u => String(u.id) === String(r.usuario_id)) ||
+            (api.estado.usuariosTodos || api.estado.usuarios).find(u => normal(u.usuario) === normal(r.usuario));
   return p ? p.nombre : (txt(r.usuario) || (r.tipo === 'sistema' ? 'Sistema' : '—'));
 }
 const dondeFicha = r => [txt(r.entidad), txt(r.entidad_id)].filter(Boolean).join(' · ');

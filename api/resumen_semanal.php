@@ -164,7 +164,7 @@ function cuerpoDireccion_(array $r, string $lunes, string $viernes): string {
   $fin = accFinanzas_(['id' => $r['persona']['id'] ?? '', 'rol' => 'admin'], ['desde' => sumarDias_($viernes, -365), 'hasta' => $viernes]);
   $res = $fin['resumen'] ?? [];
   $equipo = array_map(fn($u) => resumenPersona_($u, $lunes, $viernes, true),
-    filtrar_('USUARIOS', fn($u) => normal_($u['activo']) === 'si' && in_array($u['rol'], ['comercial', 'captador'], true)));
+    filtrar_('USUARIOS', fn($u) => normal_($u['activo']) === 'si' && (esComercial_($u) || $u['rol'] === 'captador')));
 
   $ventasSemana = 0; $importeSemana = 0; $fichasSemana = 0;
   foreach ($equipo as $x) {
@@ -200,7 +200,7 @@ function cuerpoDireccion_(array $r, string $lunes, string $viernes): string {
 
   $partes = leer_('PARTES');
   $sinParte = filtrar_('USUARIOS', function ($u) use ($partes, $lunes, $viernes) {
-    if (normal_($u['activo']) !== 'si' || !in_array($u['rol'], ['comercial', 'captador'], true)) return false;
+    if (normal_($u['activo']) !== 'si' || !(esComercial_($u) || $u['rol'] === 'captador')) return false;
     foreach ($partes as $p) {
       if (mismo_($p['usuario_id'], $u['id']) && strcmp(txt_($p['fecha']), $lunes) >= 0 && strcmp(txt_($p['fecha']), $viernes) <= 0) return false;
     }
@@ -444,7 +444,7 @@ function avisoVencidos($soloA = null): array {
   $viernes = sumarDias_($lunes, 4);
   $gente = filtrar_('USUARIOS', function ($u) use ($soloA) {
     if (normal_($u['activo']) !== 'si' || txt_($u['email']) === '') return false;
-    if (!in_array($u['rol'], ['comercial', 'captador'], true)) return false;
+    if (!(esComercial_($u) || $u['rol'] === 'captador')) return false;
     if (in_array(txt_($u['id']), SIN_CORREOS_SEGUIMIENTO, true)) return false;
     return $soloA ? (mismo_($u['id'], $soloA) || normal_($u['usuario']) === normal_($soloA)) : true;
   });

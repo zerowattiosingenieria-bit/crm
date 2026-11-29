@@ -12,10 +12,12 @@ import {nuevaCita, tarjetaHuecos} from './citas.js';
 export async function vistaAgenda({ir, refrescar}) {
   const caja = h('div');
   const contenedor = h('div');
-  const est = {persona: ''};
+  /* 29/11/2026: la dirección que también vende (Nando) abre su propia agenda; puede elegir «Todo el equipo». */
+  const yoAg = api.estado.usuario || {};
+  const est = {persona: api.esDireccion() && api.esComercialU(yoAg) ? String(yoAg.id) : ''};
 
   const controles = [];
-  if (api.esDireccion()) controles.push({id: 'persona', tipo: 'select',
+  if (api.esDireccion()) controles.push({id: 'persona', tipo: 'select', valor: est.persona,
     opciones: [['', 'Todo el equipo']].concat(api.estado.usuarios.map(u => [u.id, u.nombre]))});
 
   const f = controles.length ? filtros(controles, v => { Object.assign(est, v); pinta(); }) : null;

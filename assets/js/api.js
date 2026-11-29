@@ -238,7 +238,10 @@ export async function cargarDatos() {
   estado.permisos = d.permisos;
   estado.catalogo = d.catalogo;
   estado.config = d.config || {};
-  estado.usuarios = d.usuarios || [];
+  /* 29/11/2026: los desactivados (p. ej. Fernando, unificado en Nando) no salen en los desplegables,
+     pero su nombre se sigue viendo en lo antiguo (persona()). */
+  estado.usuariosTodos = d.usuarios || [];
+  estado.usuarios = estado.usuariosTodos.filter(u => String(u.activo ?? 'si').toLowerCase() !== 'no');
   estado.etiquetas = d.etiquetas || [];
   estado.clientes = d.clientes || [];
   estado.operaciones = d.operaciones || [];
@@ -255,7 +258,7 @@ export async function cargarDatos() {
 
 export const cliente = id => estado.clientes.find(c => String(c.id) === String(id));
 export const operacion = id => estado.operaciones.find(o => String(o.id) === String(id));
-export const persona = id => estado.usuarios.find(u => String(u.id) === String(id));
+export const persona = id => (estado.usuariosTodos || estado.usuarios).find(u => String(u.id) === String(id));
 export const nombrePersona = id => (persona(id) || {}).nombre || '—';
 export const operacionesDe = idCliente =>
   estado.operaciones.filter(o => String(o.cliente_id) === String(idCliente));

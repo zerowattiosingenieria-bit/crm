@@ -221,6 +221,8 @@ function menuDe(rol) {
     {id: 'usuarios', et: 'Usuarios', ico: '◉', soloSuper: true},
     {id: 'cuentasportal', et: 'Cuentas clientes y subcontratas', ico: '⚿', soloSuper: true},
     {id: 'ajustes', et: 'Ajustes', ico: '⚙'},
+    {id: 'parte', et: 'Mi parte del día', ico: '✓', soloVende: true},
+    {id: 'resumen', et: 'Mi resumen', ico: '◔', soloVende: true},
     {id: 'registro', et: 'Registro de conexiones', ico: '⟲', soloSuper: true},
     {id: 'perfil', et: 'Mi perfil', ico: '◉'}
   ];
@@ -258,6 +260,7 @@ function pintaMenu() {
   poner(menu, items.map(x => {
     if (x.grupo) return h('.grupo', x.grupo);
     if (x.soloSuper && rol !== 'superadmin') return null;
+    if (x.soloVende && !api.esComercialU(api.estado.usuario)) return null;
     const def = VISTAS[x.id];
     if (def && def.permiso === 'direccion' && !api.esDireccion()) return null;
     if (def && def.permiso === 'visor') { if (!veVisor()) return null; }

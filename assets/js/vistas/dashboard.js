@@ -529,7 +529,7 @@ export async function vistaDashboard({ir}) {
   function filaCliente(c) {
     const im = importeDe(c);
     const est = normal(c.estado) || 'nuevo';
-    const com = (api.estado.usuarios.find(u => String(u.id) === String(c.comercial_id)) || {}).nombre || '';
+    const com = ((api.estado.usuariosTodos || api.estado.usuarios).find(u => String(u.id) === String(c.comercial_id)) || {}).nombre || '';
     return h('.zwd-cli', {onclick: () => ir('cliente/' + c.id)},
       h('.n', h('b', txt(c.nombre) || '(sin nombre)'),
         h('s', [txt(c.direccion), txt(c.telefono), com].filter(Boolean).join(' · ') || '—')),
@@ -607,7 +607,7 @@ export async function vistaDashboard({ir}) {
         }
       });
       const nom = id => id === 'sin' ? 'Sin asignar'
-        : (api.estado.usuarios.find(u => String(u.id) === String(id)) || {}).nombre || id;
+        : ((api.estado.usuariosTodos || api.estado.usuarios).find(u => String(u.id) === String(id)) || {}).nombre || id;
       const maxA = Math.max.apply(null, Object.values(porCapt).concat([1]));
       const maxB = Math.max.apply(null, Object.values(porCom).concat([1]));
       const nPartes = partes.length;

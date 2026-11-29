@@ -128,7 +128,7 @@ function resumenPersona_(array $persona, string $desde, string $hasta, bool $con
   $frios = array_slice(ordenar_($frios, fn($a, $b) => ($b['dias'] ?? 0) <=> ($a['dias'] ?? 0)), 0, 25);
 
   /* 23/11/2026: al comercial no le salen las llamadas para reagendar de clientes con captador: las hace el captador. */
-  $soloComercial = normal_($persona['rol'] ?? '') === 'comercial';
+  $soloComercial = esComercial_($persona);
   $proximas = array_values(array_filter($misClientes, fn($c) => txt_($c['proxima_fecha']) !== '' && !in_array(normal_($c['estado']), ['ganado', 'perdido', 'ko'], true)
     && !($soloComercial && pasoDelCaptador_($c))));
   $proximas = array_map(fn($c) => [
@@ -566,7 +566,7 @@ function accAlertas_(array $u, array $p): array {
   }
 
   /* ¿Falta el parte de hoy? */
-  if (($u['rol'] ?? '') === 'comercial' || ($u['rol'] ?? '') === 'captador') {
+  if (esComercial_($u) || ($u['rol'] ?? '') === 'captador') {
     $hayParte = buscar1_('PARTES', fn($x) => mismo_($x['usuario_id'], $u['id'] ?? '') && txt_($x['fecha']) === $hoy) !== null;
     if (!$hayParte) $avisos[] = ['tipo' => 'parte_pendiente', 'nivel' => 'bajo',
       'texto' => 'Todavía no has enviado el parte de hoy.'];
