@@ -155,6 +155,9 @@ function accGuardarCliente_(array $u, array $p): array {
 
 function accBorrarCliente_(array $u, array $p): array {
   exigir_($u, 'editarTodo');
+  if (!in_array(txt_($u['id'] ?? ''), BORRAR_CLIENTE_IDS, true)) {
+    return ['ok' => false, 'error' => 'Solo Superadmin o Nando pueden borrar un cliente.'];
+  }
   $cli = buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $p['id'] ?? ''));
   if (!$cli) return ['ok' => false, 'error' => 'No existe.'];
   /* Borrar una ficha con cosas colgando dejaba apuntes y proyectos sueltos. */

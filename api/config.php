@@ -6,6 +6,8 @@ const VERSION = '1.0.0';
    automáticos de seguimiento ("Faltan cosas por meter", "Tu semana y tus vencidos").
    Siguen recibiendo los avisos de proyecto listo / parado. */
 const SIN_CORREOS_SEGUIMIENTO = ['U-000005'];
+/* 30/11/2026 (Nando): borrar un cliente entero solo lo pueden hacer Superadmin y Nando. */
+const BORRAR_CLIENTE_IDS = ['U-000001', 'U-000004'];
 /* Orden de Nando (19/11/2026): los diagramas de Gantt solo los ven Rubén y el superadmin.
    GANTT_GESTORES: además pueden volcar el calendario y resolver órdenes (la sesión del asistente). */
 const GANTT_USUARIOS = ['U-000001', 'U-000002'];
