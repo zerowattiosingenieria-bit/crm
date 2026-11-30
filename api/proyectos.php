@@ -309,6 +309,15 @@ function accEntregarProyecto_(array $u, array $p): array {
   $v = clienteVisible_($u, $p['cliente_id'] ?? '');
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $datos = txt_($p['datos'] ?? '');
+  /* 30/11/2026: también se puede entregar un PDF que ya está en el Drive de la empresa (p.drive_id). */
+  if ($datos === '' && txt_($p['drive_id'] ?? '') !== '') {
+    try {
+      $dr = driveDescargar_(txt_($p['drive_id']));
+      $datos = txt_($dr['base64'] ?? '');
+      if (txt_($p['nombre'] ?? '') === '' && txt_($dr['nombre'] ?? '') !== '') $p['nombre'] = $dr['nombre'];
+      if (txt_($p['mime'] ?? '') === '' && txt_($dr['mime'] ?? '') !== '') $p['mime'] = $dr['mime'];
+    } catch (Throwable $e) { return ['ok' => false, 'error' => 'No he podido leer ese archivo de Drive.']; }
+  }
   if ($datos === '') return ['ok' => false, 'error' => 'No ha llegado el PDF del proyecto.'];
 
   $proy = proyectoDe_($v['cliente'], $u);
