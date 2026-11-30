@@ -161,6 +161,26 @@ function accBorrarCliente_(array $u, array $p): array {
   $enl = enlazadosDe_($p['id'] ?? '');
   $n = 0;
   foreach ($enl as $k => $v) $n += $v;
+  /* 30/11/2026: p.borrarTodo (dirección, con confirmación) borra la ficha con todo lo
+     que cuelga de ella: para fichas de prueba o basura, nunca para duplicados. */
+  if ($n && !empty($p['borrarTodo'])) {
+    foreach (['FACTURAS', 'FACTURAS_DOC', 'GASTOS'] as $t) {
+      if (!empty($enl[$t])) return ['ok' => false, 'error' => 'Tiene ' . strtolower($t) . ' enlazados: no se borra entera. Revísalo en contabilidad.'];
+    }
+    $borrados = [];
+    $ops = filtrar_('OPERACIONES', fn($o) => mismo_($o['cliente_id'] ?? '', $cli['id']));
+    foreach ($ops as $o) foreach (filtrar_('COBROS', fn($c) => mismo_($c['operacion_id'] ?? '', $o['id'])) as $c) { borrar_('COBROS', $c['id']); $borrados['COBROS'] = ($borrados['COBROS'] ?? 0) + 1; }
+    foreach (tablasDeCliente_() as $t) {
+      foreach (filtrar_($t, fn($x) => mismo_($x['cliente_id'] ?? '', $cli['id'])) as $x) {
+        if ($t === 'ARCHIVOS' && txt_($x['archivo_id'] ?? '') !== '') driveBorrar_(txt_($x['archivo_id']));
+        borrar_($t, $x['id']);
+        $borrados[$t] = ($borrados[$t] ?? 0) + 1;
+      }
+    }
+    borrar_('CLIENTES', $cli['id']);
+    registrar_($u, 'borrar_cliente_todo', 'CLIENTES', $cli['id'], $cli['nombre'] . ' · ' . json_encode($borrados));
+    return ['ok' => true, 'borrados' => $borrados];
+  }
   if ($n) {
     $partes = [];
     foreach ($enl as $k => $v) $partes[] = $v . ' ' . mb_strtolower((string)$k);
