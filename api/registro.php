@@ -43,7 +43,7 @@ const ACCIONES_CONEXION = [
 const PREFIJOS_MODIFICACION = '/^(guardar|borrar|importar|entregar|subir|ajustar|aprobar|aplicar|resolver|cancelar|solicitar|generar|reset|cambiar|olvidar|limpiar|reclasificar)/';
 const OTRAS_MODIFICACIONES = [
   'estadoProyecto' => 1, 'estadoTarea' => 1, 'reanalizar' => 1, 'geocodificar' => 1,
-  'gastoDesdeBanco' => 1, 'copiaAhora' => 1, 'enviadoProyecto' => 1, 'resumenSemanalAhora' => 1, 'avisoPuertas' => 1,
+  'gastoDesdeBanco' => 1, 'copiaAhora' => 1, 'enviadoProyecto' => 1, 'firmarSegunProyecto' => 1, 'resumenSemanalAhora' => 1, 'avisoPuertas' => 1,
   'probarResumen' => 1, 'llaveServicio' => 1, 'revocarLlaves' => 1, 'pedirCambios' => 1, 'casarAuto' => 1, 'fusionarClientes' => 1, 'recordarCRM' => 1, 'recordatorios' => 1, 'reagendarCita' => 1, 'coordenadasZona' => 1, 'syncContabilidad' => 1
 ];
 

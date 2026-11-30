@@ -395,7 +395,7 @@ function accEnviadoProyecto_(array $u, array $p): array {
   $cli = $v['cliente'];
   $per = permisos_($u);
   $suyo = mismo_($cli['comercial_id'], $u['id']);
-  if (empty($per['editarTodo']) && !(($u['rol'] ?? '') === 'comercial' && $suyo)) {
+  if (empty($per['editarTodo']) && !(esComercial_($u) && $suyo)) {
     return ['ok' => false, 'error' => 'Solo el comercial del cliente o la dirección pueden marcarlo.'];
   }
   $proy = proyectoDe_($cli, $u);

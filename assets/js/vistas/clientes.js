@@ -570,7 +570,7 @@ function bandaReagendar(c, refrescar) {
 function bandaProyecto(c, refrescar) {
   const hueco = h('div');
   const yo = api.estado.usuario || {};
-  const puede = api.esDireccion() || (yo.rol === 'comercial' && txt(c.comercial_id) === txt(yo.id));
+  const puede = api.esDireccion() || (api.esComercialU(yo) && txt(c.comercial_id) === txt(yo.id));
   const listo = async () => { for (let i = 0; i < 40 && !hueco.isConnected; i++) await new Promise(r => setTimeout(r, 50)); return hueco.isConnected; };
   api.proyectoDe(c.id).then(async d => {
     if (!(await listo())) return;
@@ -591,17 +591,39 @@ function bandaProyecto(c, refrescar) {
         await refrescar();
       } catch (er) { avisoError(er); e.currentTarget.disabled = false; }
     };
+    /* 30/11/2026 (Nando): el comercial marca la firma según proyecto desde aquí. */
+    const opsVivas = api.operacionesDe(c.id).filter(o => normal(o.estado) !== 'cancelada' && num(o.total) > 0)
+      .sort((a, b) => txt(b.modificado || b.creado).localeCompare(txt(a.modificado || a.creado)));
+    const opFirmada = opsVivas.find(o => ESTADOS_APROBADA.includes(normal(o.estado)));
+    const opFirmable = opsVivas.find(o => ['propuesta', 'financiacion'].includes(normal(o.estado)));
+    if (opFirmada) {
+      hueco.replaceWith(caja('#E3F5CF', '#a8d97a', h('b', {estilo: {fontSize: '20px', color: '#3d7a00'}}, '✍'),
+        h('div', {estilo: {flex: 1, minWidth: '220px'}}, h('b', 'FIRMADO según proyecto'),
+          h('div.nota', [txt(opFirmada.fecha_firma) ? 'el ' + fechaCorta(opFirmada.fecha_firma) : '',
+            eur(num(opFirmada.total)) + ' IVA incl.', txt(opFirmada.forma_pago)].filter(Boolean).join(' · '))),
+        puede && normal(opFirmada.estado) === 'firmada' ? h('button.btn.mini', {title: 'Si se marcó sin querer (solo si no se ha cobrado nada)', onclick: async e => {
+          if (!(await confirmar('¿Deshacer la firma? La operación vuelve a propuesta y el cliente deja de estar ganado.'))) return;
+          e.currentTarget.disabled = true;
+          try { await api.firmarSegunProyecto(c.id, {deshacer: true, operacion_id: opFirmada.id}); aviso('Firma deshecha', 'ok'); await refrescar(); }
+          catch (er) { avisoError(er); e.currentTarget.disabled = false; }
+        }}, '↺ Deshacer firma') : null));
+      return;
+    }
+    const botonFirma = puede && (hecho || enviado) ? h('button.btn.primario', {estilo: {background: '#3d7a00', borderColor: '#3d7a00'},
+      onclick: () => ventanaFirma(c, opFirmable, refrescar)}, '✍ Firmado según proyecto') : null;
     let nodo;
     if (enviado) {
       nodo = caja('#EAF7DA', '#bfe3a0', h('b', {estilo: {fontSize: '20px', color: '#3d7a00'}}, '✓'),
         h('div', {estilo: {flex: 1, minWidth: '220px'}}, h('b', 'Proyecto ENVIADO al cliente'),
           h('div.nota', [/^\d{4}-/.test(enviado) ? 'el ' + fechaCorta(enviado.slice(0, 10)) : '', txt(pr.enviado_por) ? 'marcado por ' + api.nombrePersona(pr.enviado_por) : ''].filter(Boolean).join(' · ') || 'Marcado como enviado')),
+        botonFirma,
         puede ? h('button.btn.mini', {onclick: marcar(true), title: 'Si se marcó sin querer o aún no le ha llegado'}, '↺ No está enviado') : null);
     } else if (hecho) {
       nodo = caja('#FFF4DE', '#f1d9a6', h('b', {estilo: {fontSize: '20px', color: '#9a6a00'}}, '✉'),
         h('div', {estilo: {flex: 1, minWidth: '220px'}}, h('b', 'Proyecto hecho · SIN ENVIAR al cliente'),
           h('div.nota', (txt(pr.entregado) ? 'Listo desde el ' + fechaCorta(txt(pr.entregado).slice(0, 10)) + '. ' : '') + (puede ? 'Cuando se lo mandes, márcalo aquí.' : 'Lo marca su comercial cuando se lo manda.'))),
-        puede ? h('button.btn.primario', {onclick: marcar(false)}, '✓ Marcar como enviado') : null);
+        puede ? h('button.btn.primario', {onclick: marcar(false)}, '✓ Marcar como enviado') : null,
+        botonFirma);
     } else {
       nodo = caja('var(--fondo-2, #f1f2ec)', 'var(--linea, #e4e7de)', h('b', {estilo: {fontSize: '18px'}}, '📐'),
         h('div', {estilo: {flex: 1}}, h('b', est === 'faltan_datos' ? 'Proyecto parado: faltan datos' : 'Proyecto pedido al ingeniero'),
@@ -610,6 +632,31 @@ function bandaProyecto(c, refrescar) {
     hueco.replaceWith(nodo);
   }).catch(() => {});
   return hueco;
+}
+
+/* Ventana de «Firmado según proyecto»: forma de pago, fecha y una nota. */
+function ventanaFirma(c, op, refrescar) {
+  if (!op) {
+    aviso('Para marcar la firma hace falta la instalación con su importe (IVA incl.). Ábrela y pon el importe.', 'error');
+    editorOperacion(null, c, async () => { await refrescar(); });
+    return;
+  }
+  const hoy = new Date(); const iso = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+  ventanaFormulario({
+    titulo: '✍ Firmado según proyecto · ' + etiquetaCliente(c),
+    campos: [
+      {separador: 'Operación: ' + (api.etiquetaCatalogo('tiposOperacion', op.tipo) || op.tipo || '') + ' · ' + eur(num(op.total)) + ' IVA incl.'},
+      {id: 'forma_pago', et: 'Forma de pago', tipo: 'select', opciones: [['financiado', 'Financiado'], ['contado', 'Contado']]},
+      {id: 'fecha_firma', et: 'Fecha de firma', tipo: 'fecha'},
+      {id: 'nota', et: 'Nota (opcional)', tipo: 'area', ancho: 3}
+    ],
+    valores: {forma_pago: normal(op.forma_pago) === 'contado' ? 'contado' : 'financiado', fecha_firma: iso, nota: ''},
+    alGuardar: async datos => {
+      await api.firmarSegunProyecto(c.id, {operacion_id: op.id, forma_pago: datos.forma_pago, fecha_firma: datos.fecha_firma, nota: datos.nota});
+      aviso('¡Firmado! El cliente pasa a ganado y dirección tiene la tarea de preparar la obra.', 'ok');
+      await refrescar();
+    }
+  });
 }
 
 export async function vistaCliente({id, ir, refrescar}) {

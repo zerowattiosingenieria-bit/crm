@@ -315,6 +315,8 @@ export const estadoProyecto = (cliente_id, estado, faltan) =>
   pedir('estadoProyecto', {cliente_id, estado, faltan});
 export const proyectosPendientes = estado => pedir('proyectosPendientes', {estado});
 /* «Enviado al cliente»: solo apunta que el comercial ya lo mandó; no manda nada. */
+/* 30/11/2026: «Firmado según proyecto» desde la ficha. */
+export const firmarSegunProyecto = (cliente_id, datos = {}) => pedir('firmarSegunProyecto', {cliente_id, ...datos});
 export const enviadoProyecto = (cliente_id, deshacer) =>
   pedir('enviadoProyecto', deshacer ? {cliente_id, deshacer: true} : {cliente_id});
 export const proyectosEnviados = dias => pedir('proyectosPendientes', {estado: 'enviado', dias});
