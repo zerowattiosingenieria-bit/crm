@@ -26,6 +26,17 @@ function operacionDelProyecto_(string $clienteId, string $opId = ''): ?array {
   return $ops[0] ?? null;
 }
 
+/** Cierra las tareas abiertas de un cliente que cumplan $filtro. */
+function firmaCerrarTareas_(array $u, $clienteId, callable $filtro, string $motivo): void {
+  foreach (leer_('TAREAS') as $t) {
+    if (!mismo_($t['cliente_id'] ?? '', $clienteId)) continue;
+    if (in_array(normal_($t['estado'] ?? ''), ['hecha', 'cancelada', 'resuelta', 'cerrada'], true)) continue;
+    if (!$filtro($t)) continue;
+    actualizar_('TAREAS', $t['id'], ['estado' => 'hecha', 'modificado' => ahora_(), 'modificado_por' => $u['id']]);
+    registrar_($u, 'cerrar_tarea_auto', 'TAREAS', $t['id'], $motivo);
+  }
+}
+
 function accFirmarSegunProyecto_(array $u, array $p): array {
   $v = clienteVisible_($u, $p['cliente_id'] ?? '');
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
@@ -47,6 +58,7 @@ function accFirmarSegunProyecto_(array $u, array $p): array {
     /* Fuera los cobros que creó la firma (sin cobrar). */
     foreach ($cobros as $c) if (txt_($c['notas'] ?? '') === 'Creado al marcar la firma según proyecto.' && txt_($c['fecha_cobro'] ?? '') === '') borrar_('COBROS', $c['id']);
     sincronizarEstadoCliente_($u, $r);
+    firmaCerrarTareas_($u, $cli['id'], fn($t) => normal_($t['origen'] ?? '') === 'firma' && mismo_($t['origen_id'] ?? '', $op['id']), 'Firma deshecha');
     insertar_('SEGUIMIENTO', ['cliente_id' => $cli['id'], 'operacion_id' => $op['id'], 'usuario_id' => $u['id'], 'fecha' => hoyISO_(), 'canal' => 'otro',
       'nota' => 'Firma deshecha: vuelve a propuesta.', 'proximo_paso' => '', 'proxima_fecha' => '', 'estado_resultante' => 'propuesta',
       'origen' => 'firma', 'creado' => ahora_()]);
@@ -91,6 +103,8 @@ function accFirmarSegunProyecto_(array $u, array $p): array {
     } catch (Throwable $e) { /* el proyecto es un extra */ }
   }
 
+  /* Lo de «enviar el proyecto / llamar por la propuesta» ya no hace falta. */
+  firmaCerrarTareas_($u, $cli['id'], fn($t) => (bool)preg_match('/proyecto listo|enviar (el )?proyecto|seguimiento de la propuesta|propuesta sin/i', txt_($t['titulo'] ?? '')), 'Firmado según proyecto');
   $etq = etiquetaCliente_($cli);
   insertar_('SEGUIMIENTO', ['cliente_id' => $cli['id'], 'operacion_id' => $r['id'], 'usuario_id' => $u['id'], 'fecha' => $fecha, 'canal' => 'otro',
     'nota' => 'FIRMADO según proyecto · ' . number_format($total, 2, ',', '.') . ' € IVA incl. · ' . $forma . '.',
