@@ -129,14 +129,27 @@ function accGuardarCliente_(array $u, array $p): array {
                    ($info['visible'] ? '. Ábrelo y apunta ahí lo nuevo.' : ', que lleva ' . (txt_($info['comercial']) !== '' ? $info['comercial'] : 'otra persona') .
                    '. Pide a dirección que te lo pase.')];
   }
-  /* Quien da de alta se queda el cliente, salvo que un jefe diga otra cosa. */
-  if (esComercial_($u)) $nuevo['comercial_id'] = $u['id'];
+  /* 30/11/2026: el comercial se elige de una lista al dar de alta. Si no se elige
+     (o no es un comercial activo), quien vende se lo queda; si no vende, queda sin asignar. */
+  $comElegido = txt_($nuevo['comercial_id'] ?? '');
+  $uCom = $comElegido !== '' ? buscar1_('USUARIOS', fn($x) => mismo_($x['id'], $comElegido)) : null;
+  if (!$uCom || !esComercial_($uCom) || normal_($uCom['activo'] ?? 'si') === 'no') {
+    $nuevo['comercial_id'] = esComercial_($u) ? $u['id'] : '';
+  }
   if ($u['rol'] === 'captador') { $nuevo['captador_id'] = $u['id']; $nuevo['origen'] = txt_($nuevo['origen'] ?? '') !== '' ? $nuevo['origen'] : 'captacion'; }
   $nuevo['estado'] = txt_($nuevo['estado'] ?? '') !== '' ? $nuevo['estado'] : ($u['rol'] === 'captador' ? 'captado' : 'nuevo');
   $nuevo['fecha_estado'] = hoyISO_();
   $r = insertar_('CLIENTES', $nuevo);
   apuntarHistorial_($u, 'CLIENTES', $r['id'], $r['id'], null, null, 'Ficha creada');
   registrar_($u, 'alta_cliente', 'CLIENTES', $r['id'], $r['nombre'] ?? '');
+  /* Si se lo asigna otra persona, el comercial lo ve en su tablero. */
+  $comAsig = txt_($r['comercial_id'] ?? '');
+  if ($comAsig !== '' && !mismo_($comAsig, $u['id']) && function_exists('tareaSistema_')) {
+    tareaSistema_($u, ['titulo' => 'Nuevo cliente asignado: ' . etiquetaClienteTarea_($r),
+      'detalle' => 'Dado de alta por ' . txt_($u['nombre']) . ' el ' . hoyISO_() . '.',
+      'area' => 'comercial', 'usuario_id' => $comAsig, 'cliente_id' => $r['id'], 'prioridad' => 'normal',
+      'origen' => 'cliente_asignado', 'origen_id' => $r['id']]);
+  }
   return ['ok' => true, 'cliente' => clienteParaVer_($u, $r), 'duplicado' => $avisoPosible];
 }
 

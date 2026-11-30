@@ -59,11 +59,17 @@ export const camposCliente = () => [
   {id: 'otros', et: 'Otros datos de interés', tipo: 'area', ancho: 3}
 ];
 
+/* 30/11/2026 (Nando): al dar de alta un cliente se elige su comercial de una lista. */
+const opcionesComercial = () => [['', 'Sin asignar']].concat(
+  api.estado.usuarios.filter(u => api.esComercialU(u)).map(u => [u.id, u.nombre]));
+const campoComercialAlta = () => [
+  {separador: 'Comercial'},
+  {id: 'comercial_id', et: 'Comercial que lleva el cliente', tipo: 'select', opciones: opcionesComercial(), ancho: 3}
+];
+
 const camposAsignacion = () => api.puede('editarTodo') ? [
   {separador: 'Asignación'},
-  {id: 'comercial_id', et: 'Comercial', tipo: 'select',
-   opciones: api.estado.usuarios.filter(u => ['comercial', 'admin', 'superadmin'].includes(u.rol))
-     .map(u => [u.id, u.nombre])},
+  {id: 'comercial_id', et: 'Comercial', tipo: 'select', opciones: opcionesComercial()},
   {id: 'captador_id', et: 'Captador', tipo: 'select',
    opciones: api.estado.usuarios.filter(u => u.rol === 'captador').map(u => [u.id, u.nombre])}
 ] : [];
@@ -71,7 +77,11 @@ const camposAsignacion = () => api.puede('editarTodo') ? [
 /* Un solo formulario de cliente para todo; `solo` lo recorta a una parte
    (contacto, vivienda…) para no tener que bajar por cuarenta campos. */
 export function editorCliente(cliente, alTerminar, {solo, titulo, ir} = {}) {
-  let campos = camposCliente().concat(camposAsignacion());
+  const esAlta = !(cliente && cliente.id);
+  /* En el alta, el comercial va arriba y lo elige cualquiera; después solo dirección puede cambiarlo. */
+  let campos = esAlta
+    ? campoComercialAlta().concat(camposCliente(), camposAsignacion().filter(x => x.id !== 'comercial_id'))
+    : camposCliente().concat(camposAsignacion());
   if (solo) {
     campos = campos.filter(x => !x.separador && solo.includes(x.id));
   }
@@ -96,7 +106,8 @@ export function editorCliente(cliente, alTerminar, {solo, titulo, ir} = {}) {
     titulo: titulo || (cliente && cliente.id ? 'Editar ' + etiquetaCliente(cliente) : 'Nuevo cliente'),
     ancha: !solo || solo.length > 6,
     campos,
-    valores: cliente || {estado: 'nuevo', periodo_combustible: 'al año', municipio: ''},
+    valores: cliente || {estado: 'nuevo', periodo_combustible: 'al año', municipio: '',
+      comercial_id: api.esComercialU(api.estado.usuario) ? String(api.estado.usuario.id) : ''},
     extra,
     alGuardar: async datos => {
       try { await guardar(datos); }
