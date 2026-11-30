@@ -60,8 +60,7 @@ export const camposCliente = () => [
 ];
 
 /* 30/11/2026 (Nando): al dar de alta un cliente se elige su comercial de una lista. */
-const opcionesComercial = () => [['', 'Sin asignar']].concat(
-  api.estado.usuarios.filter(u => api.esComercialU(u)).map(u => [u.id, u.nombre]));
+const opcionesComercial = () => api.estado.usuarios.filter(u => api.esComercialU(u)).map(u => [u.id, u.nombre]);
 const campoComercialAlta = () => [
   {separador: 'Comercial'},
   {id: 'comercial_id', et: 'Comercial que lleva el cliente', tipo: 'select', opciones: opcionesComercial(), ancho: 3}
