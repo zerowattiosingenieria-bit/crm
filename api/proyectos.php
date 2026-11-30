@@ -438,7 +438,11 @@ function accEnviadoProyecto_(array $u, array $p): array {
     $dentro7 = sumarDias_(hoyISO_(), 7);
     $hay = trozo_($cli['proxima_fecha'] ?? '', 0, 10);
     $antes = $hay !== '' && $hay >= hoyISO_() && $hay <= $dentro7;
-    if (!$antes) {
+    /* 30/11/2026: si el cliente ya ha firmado, no se le apunta «seguimiento de la propuesta». */
+    $yaFirmado = in_array(normal_($cli['estado'] ?? ''), ['ganado'], true);
+    if ($yaFirmado) {
+      $yaTenia = 'firmado';
+    } elseif (!$antes) {
       insertar_('SEGUIMIENTO', ['cliente_id' => $cli['id'], 'operacion_id' => '', 'usuario_id' => $u['id'],
         'fecha' => hoyISO_(), 'canal' => 'email', 'nota' => 'Proyecto enviado al cliente (marcado en el CRM).',
         'proximo_paso' => 'Llamar: seguimiento de la propuesta', 'proxima_fecha' => $dentro7,
