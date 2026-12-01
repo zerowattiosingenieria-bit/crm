@@ -313,7 +313,9 @@ function accBorrarArchivo_(array $u, array $p): array {
   if (normal_($a['clase']) === 'proyecto' && empty(permisos_($u)['editarTodo'])) {
     return ['ok' => false, 'error' => 'El proyecto solo lo quita la dirección.'];
   }
-  try { driveBorrar_(txt_($a['archivo_id'])); } catch (Throwable $e) {}
+  /* 01/12/2026: con drive_id dos filas pueden apuntar al mismo archivo del Drive; solo se borra del Drive si nadie más lo usa. */
+  $compartido = txt_($a['archivo_id']) !== '' && buscar1_('ARCHIVOS', fn($x) => !mismo_($x['id'], $a['id']) && mismo_($x['archivo_id'] ?? '', $a['archivo_id']));
+  if (!$compartido) { try { driveBorrar_(txt_($a['archivo_id'])); } catch (Throwable $e) {} }
   borrar_('ARCHIVOS', $a['id']);
   registrar_($u, 'borrar_archivo', 'ARCHIVOS', $a['id'], txt_($a['nombre']));
   return ['ok' => true];
