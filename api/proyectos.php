@@ -415,7 +415,7 @@ function accEnviadoProyecto_(array $u, array $p): array {
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $cli = $v['cliente'];
   $per = permisos_($u);
-  $suyo = mismo_($cli['comercial_id'], $u['id']);
+  $suyo = esComercialDe_($u, $cli);
   if (empty($per['editarTodo']) && !(esComercial_($u) && $suyo)) {
     return ['ok' => false, 'error' => 'Solo el comercial del cliente o la dirección pueden marcarlo.'];
   }
@@ -544,7 +544,7 @@ function accProyectosPendientes_(array $u, array $p): array {
     $c = $clientes[txt_($x['cliente_id'])] ?? null;
     if (!$c) return false;
     if (($per['alcance'] ?? '') === 'todo') return true;
-    return $esCaptador ? mismo_($c['captador_id'], $u['id']) : mismo_($c['comercial_id'], $u['id']);
+    return $esCaptador ? mismo_($c['captador_id'], $u['id']) : esComercialDe_($u, $c);
   }));
   $lista = array_map(function ($x) use ($clientes, $usuarios, $archivos, $u) {
     $c = $clientes[txt_($x['cliente_id'])] ?? [];
@@ -759,7 +759,7 @@ function accProyectosSinEnviar_(array $u, array $p): array {
       'comercial_id' => txt_($c['comercial_id']), 'comercial' => nombreUsuario_(txt_($c['comercial_id']), $usuarios),
       'captador' => nombreUsuario_(txt_($c['captador_id']), $usuarios),
       'hecho' => $hecho, 'dias' => $hecho !== '' ? max(0, (int)round((strtotime($hoy) - strtotime($hecho)) / 86400)) : null,
-      'puede_marcar' => !empty(permisos_($u)['editarTodo']) || mismo_($c['comercial_id'], $u['id'])];
+      'puede_marcar' => !empty(permisos_($u)['editarTodo']) || esComercialDe_($u, $c)];
   }
   usort($l, fn($a, $b) => strcmp($a['hecho'] ?: '9999', $b['hecho'] ?: '9999'));
   return ['ok' => true, 'proyectos' => $l];

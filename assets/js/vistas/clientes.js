@@ -69,6 +69,8 @@ const campoComercialAlta = () => [
 const camposAsignacion = () => api.puede('editarTodo') ? [
   {separador: 'Asignación'},
   {id: 'comercial_id', et: 'Comercial', tipo: 'select', opciones: opcionesComercial()},
+  /* 01/12/2026 (Nando): otro comercial que también ve y trabaja la ficha (p. ej. Machichaco 20, Nando y Rober). */
+  {id: 'comerciales_extra', et: 'Otro comercial que también la lleva', tipo: 'select', vacio: '— nadie más —', opciones: opcionesComercial()},
   {id: 'captador_id', et: 'Captador', tipo: 'select',
    opciones: api.estado.usuarios.filter(u => u.rol === 'captador').map(u => [u.id, u.nombre])}
 ] : [];
@@ -378,7 +380,7 @@ export async function vistaClientes({ir, refrescar}) {
     return api.estado.clientes.filter(c => {
       if (estado.estado && txt(c.estado) !== estado.estado) return false;
       if (estado.municipio && txt(c.municipio) !== estado.municipio) return false;
-      if (estado.persona && txt(c.comercial_id) !== estado.persona && txt(c.captador_id) !== estado.persona) return false;
+      if (estado.persona && txt(c.comercial_id) !== estado.persona && txt(c.captador_id) !== estado.persona && !txt(c.comerciales_extra).split(',').map(x => x.trim()).includes(estado.persona)) return false;
       if (estado.tipo) {
         const t = tipoInstalacion(c);
         if (estado.tipo === 'ninguna' ? t !== '' : t !== estado.tipo) return false;
@@ -570,7 +572,7 @@ function bandaReagendar(c, refrescar) {
 function bandaProyecto(c, refrescar) {
   const hueco = h('div');
   const yo = api.estado.usuario || {};
-  const puede = api.esDireccion() || (api.esComercialU(yo) && txt(c.comercial_id) === txt(yo.id));
+  const puede = api.esDireccion() || (api.esComercialU(yo) && (txt(c.comercial_id) === txt(yo.id) || txt(c.comerciales_extra).split(',').map(x => x.trim()).includes(txt(yo.id))));
   const listo = async () => { for (let i = 0; i < 40 && !hueco.isConnected; i++) await new Promise(r => setTimeout(r, 50)); return hueco.isConnected; };
   api.proyectoDe(c.id).then(async d => {
     if (!(await listo())) return;
@@ -809,7 +811,7 @@ function panelResumen(c, ops, seg, refrescar, {acc, abrir, ir}) {
             : null)),
       dato('Coordenadas', txt(c.coordenadas)
         ? h('a', {href: mapsHref(c.coordenadas), target: '_blank'}, c.coordenadas) : ''),
-      dato('Comercial', api.nombrePersona(c.comercial_id)),
+      dato('Comercial', api.nombrePersona(c.comercial_id) + (txt(c.comerciales_extra) ? ' y ' + txt(c.comerciales_extra).split(',').map(x => api.nombrePersona(x.trim())).join(', ') : '')),
       dato('Captador', txt(c.captador_id) ? api.nombrePersona(c.captador_id) : '')),
       {acciones: [h('button.btn.mini', {onclick: acc.contactoDatos}, 'Editar'),
                   h('button.btn.mini.plano', {onclick: acc.todo, title: 'Todos los datos del cliente'}, 'Todo')]}),

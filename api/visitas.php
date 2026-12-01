@@ -21,7 +21,11 @@
 function veVisita_(array $u, array $cap): bool {
   $p = permisos_($u);
   if (($p['alcance'] ?? '') === 'todo') return true;
-  if (($u['rol'] ?? '') === 'comercial') return mismo_($cap['comercial_id'] ?? '', $u['id']);
+  if (($u['rol'] ?? '') === 'comercial') {
+    if (mismo_($cap['comercial_id'] ?? '', $u['id'])) return true;
+    $cli = buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $cap['cliente_id'] ?? ''));
+    return $cli ? esComercialDe_($u, $cli) : false;
+  }
   return false;
 }
 

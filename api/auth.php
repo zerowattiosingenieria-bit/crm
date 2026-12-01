@@ -424,10 +424,19 @@ function configVisible_(array $u): array {
 /* ---------- alcance: qué clientes ve cada uno ---------- */
 
 /** ¿Puede este usuario ver este cliente? */
+/** 01/12/2026 (Nando, «Machichaco 20, quiero que lo veamos tanto Rober como yo»): una ficha puede llevar
+ *  comerciales adicionales (CLIENTES.comerciales_extra, ids separados por comas) que la ven y trabajan igual que el titular. */
+function comercialesExtra_(array $cli): array {
+  return array_values(array_filter(array_map('trim', explode(',', txt_($cli['comerciales_extra'] ?? ''))), fn($x) => $x !== ''));
+}
+function esComercialDe_(array $u, array $cli): bool {
+  return mismo_($cli['comercial_id'] ?? '', $u['id']) || in_array(txt_($u['id']), comercialesExtra_($cli), true);
+}
+
 function veCliente_(array $u, array $cli): bool {
   $p = permisos_($u);
   if ($p['alcance'] === 'todo') return true;
-  if ($p['alcance'] === 'comercial') return mismo_($cli['comercial_id'] ?? '', $u['id']);
+  if ($p['alcance'] === 'comercial') return esComercialDe_($u, $cli);
   if ($p['alcance'] === 'captador') return mismo_($cli['captador_id'] ?? '', $u['id']);
   return false;
 }
@@ -435,7 +444,11 @@ function veCliente_(array $u, array $cli): bool {
 function veOperacion_(array $u, array $op): bool {
   $p = permisos_($u);
   if ($p['alcance'] === 'todo') return true;
-  if ($p['alcance'] === 'comercial') return mismo_($op['comercial_id'] ?? '', $u['id']);
+  if ($p['alcance'] === 'comercial') {
+    if (mismo_($op['comercial_id'] ?? '', $u['id'])) return true;
+    $cli = buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $op['cliente_id'] ?? ''));
+    return $cli ? esComercialDe_($u, $cli) : false;
+  }
   if ($p['alcance'] === 'captador') return mismo_($op['captador_id'] ?? '', $u['id']);
   return false;
 }

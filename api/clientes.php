@@ -79,7 +79,7 @@ function accGuardarCliente_(array $u, array $p): array {
     $cambios = ['modificado' => ahora_(), 'modificado_por' => $u['id']];
     foreach ($campos as $c) if (array_key_exists($c, $d)) $cambios[$c] = $d[$c];
     /* Nadie que no sea jefe puede regalarse o quitarse un cliente. */
-    if (empty($per['editarTodo'])) { unset($cambios['comercial_id'], $cambios['captador_id']); }
+    if (empty($per['editarTodo'])) { unset($cambios['comercial_id'], $cambios['captador_id'], $cambios['comerciales_extra']); }
     /* Lo que llega todavía tapado con asteriscos no pisa el DNI ni el email buenos. */
     foreach (['dni', 'email', 'cotitular'] as $k) {
       if (array_key_exists($k, $cambios) && esTapado_($cambios[$k])) unset($cambios[$k]);
@@ -228,7 +228,7 @@ function accGuardarOperacion_(array $u, array $p): array {
     if (!veOperacion_($u, $actual) && !veCliente_($u, $cli)) return ['ok' => false, 'error' => 'Esa operación no es tuya.'];
     $cambios = ['modificado' => ahora_(), 'modificado_por' => $u['id']];
     foreach ($campos as $c) if (array_key_exists($c, $d)) $cambios[$c] = $d[$c];
-    if (empty($per['editarTodo'])) { unset($cambios['comercial_id'], $cambios['captador_id']); }
+    if (empty($per['editarTodo'])) { unset($cambios['comercial_id'], $cambios['captador_id'], $cambios['comerciales_extra']); }
     $cambios['base'] = $calc['base']; $cambios['total'] = $calc['total'];
     $r = actualizar_('OPERACIONES', $d['id'], $cambios);
     sincronizarEstadoCliente_($u, $r);

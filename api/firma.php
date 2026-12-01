@@ -42,7 +42,7 @@ function accFirmarSegunProyecto_(array $u, array $p): array {
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $cli = $v['cliente'];
   $per = permisos_($u);
-  if (empty($per['editarTodo']) && !(esComercial_($u) && mismo_($cli['comercial_id'], $u['id']))) {
+  if (empty($per['editarTodo']) && !(esComercial_($u) && esComercialDe_($u, $cli))) {
     return ['ok' => false, 'error' => 'Solo el comercial del cliente o la dirección pueden marcar la firma.'];
   }
   $op = operacionDelProyecto_(txt_($cli['id']), txt_($p['operacion_id'] ?? ''));
