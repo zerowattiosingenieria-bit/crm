@@ -240,6 +240,25 @@ function accSubirArchivo_(array $u, array $p): array {
   $v = clienteVisible_($u, $p['cliente_id'] ?? '');
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $datos = txt_($p['datos'] ?? '');
+  /* 01/12/2026: la dirección puede enlazar un archivo que ya está en el Drive de la empresa (p.drive_id), sin volver a subirlo. */
+  $driveId = txt_($p['drive_id'] ?? '');
+  if ($datos === '' && $driveId !== '') {
+    exigir_($u, 'editarTodo');
+    try { $dr = driveDescargar_($driveId); }
+    catch (Throwable $e) { return ['ok' => false, 'error' => 'No he podido leer ese archivo de Drive.']; }
+    $clase = in_array(normal_($p['clase'] ?? ''), CLASES_ARCHIVO, true) ? normal_($p['clase'] ?? '') : 'documento';
+    if ($clase === 'proyecto') return ['ok' => false, 'error' => 'El proyecto se entrega con «entregarProyecto».'];
+    $proy = proyectoDe_($v['cliente'], $u);
+    $nombre = txt_($p['nombre'] ?? '') !== '' ? txt_($p['nombre']) : txt_($dr['nombre'] ?? 'archivo');
+    $fila = insertar_('ARCHIVOS', [
+      'cliente_id' => $v['cliente']['id'], 'proyecto_id' => $proy['id'], 'clase' => $clase, 'nombre' => $nombre,
+      'archivo_id' => $driveId, 'mime' => txt_($dr['mime'] ?? '') ?: 'application/octet-stream',
+      'bytes' => (int)floor(strlen(txt_($dr['base64'] ?? '')) * 3 / 4),
+      'miniatura' => trozo_($p['miniatura'] ?? '', 0, TOPE_MINIATURA),
+      'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? '')]);
+    registrar_($u, 'subir_archivo', 'ARCHIVOS', $fila['id'], $v['cliente']['nombre'] . ' · ' . $nombre . ' (Drive)');
+    return ['ok' => true, 'archivo' => sinDatos_($fila), 'proyecto' => revisarCola_($proy, $v['cliente'], $u)];
+  }
   if ($datos === '') return ['ok' => false, 'error' => 'No ha llegado el archivo.'];
   if (strlen($datos) > TOPE_ARCHIVO_MB * 1024 * 1024) {
     return ['ok' => false, 'error' => 'El archivo pasa de ' . TOPE_ARCHIVO_MB . ' MB.'];
