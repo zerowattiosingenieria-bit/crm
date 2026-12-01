@@ -1046,7 +1046,7 @@
 
     /* Documentos: subir legalización, certificados… */
     const propios = (o.archivos || []).filter(a => a.obra_id === o.id && ['legalizacion', 'certificado', 'documento_obra'].includes(a.clase));
-    const deZW = (o.archivos || []).filter(a => a.clase === 'documento_instalador');
+    const deZW = (o.archivos || []).filter(a => a.clase === 'documento_instalador' || a.clase === 'distribucion_placas');
     const fotosObra = (o.archivos || []).filter(a => a.clase === 'obra_foto');
     const subirDoc = async clase => {
       const fs = await elegirArchivos({aceptar: 'application/pdf,image/*', multiple: true});
@@ -1066,7 +1066,7 @@
     facturaObra(main, o);
 
     if (deZW.length || (o.fichas || []).length) main.appendChild(h('.tarjeta', h('h2', 'De Zero Wattios para esta obra'), h('p.nota', {estilo: {marginTop: 0}}, 'Planos, esquemas, indicaciones y fichas técnicas. Tenlo en cuenta antes de empezar.'), h('.docs',
-      deZW.map(d => filaDoc(d.clase === 'proyecto' ? 'lista' : (d.mime || '').startsWith('image/') ? 'foto' : 'doc', d.notas || d.nombre, (d.clase === 'proyecto' ? 'Proyecto técnico' : 'Para el instalador') + (d.notas ? ' · ' + d.nombre : ''), () => abrir({id: d.id}, d.nombre))),
+      deZW.map(d => filaDoc(d.clase === 'proyecto' ? 'lista' : (d.mime || '').startsWith('image/') ? 'foto' : 'doc', d.notas || d.nombre, (d.clase === 'distribucion_placas' ? 'Distribución de las placas' : 'Para el instalador') + (d.notas ? ' · ' + d.nombre : ''), () => abrir({id: d.id}, d.nombre))),
       (o.fichas || []).map(m => filaDoc('libro', m.nombre, 'Ficha técnica', () => abrir({manual: m.clave}, m.nombre + '.pdf'))))));
     if (fotosObra.length) main.appendChild(h('.tarjeta', h('h2', 'Fotos de la obra'), galeria(fotosObra, true)));
 

@@ -26,7 +26,7 @@ if (!defined('LOGO_CORREO')) define('LOGO_CORREO', 'https://zerowattiosingenieri
 if (!defined('WEB_CRM')) define('WEB_CRM', 'https://crm.zerowattios.com/');
 
 const CLASES_ARCHIVO = ['foto', 'documento', 'proyecto', 'direccion', 'factura_luz', 'factura_gas',
-                        'aceptacion', 'dni'];
+                        'aceptacion', 'dni', 'distribucion_placas'];
 
 /** ¿Puede este usuario saber que existe este archivo? */
 function veArchivo_(array $u, array $a): bool {

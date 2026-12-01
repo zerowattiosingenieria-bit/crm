@@ -105,6 +105,8 @@ export function panelProyecto(cliente) {
     const facturasLuz = archivos.filter(a => a.clase === 'factura_luz');
     const facturasGas = archivos.filter(a => a.clase === 'factura_gas');
     const proyectos = archivos.filter(a => a.clase === 'proyecto');
+    /* 01/12/2026: la distribución de las placas, que sí ve el instalador de fotovoltaica. */
+    const distribucion = archivos.filter(a => a.clase === 'distribucion_placas');
     /* Solo le llegan a la dirección: el servidor no se los manda a nadie más. */
     const deDireccion = archivos.filter(a => a.clase === 'direccion');
     /* Lo de la obra (apps de subcontratas, 10/11/2026): fotos de las fases,
@@ -205,7 +207,7 @@ export function panelProyecto(cliente) {
       entrada, camara, marcador);
 
     /* Una zona por cada factura: PDF o foto, con su propio botón. */
-    function zonaFactura(titulo, clase, lista, vacio) {
+    function zonaFactura(titulo, clase, lista, vacio, subtitulo = 'PDF o foto de la factura') {
       const sel = h('input', {type: 'file', multiple: true,
         accept: 'application/pdf,image/*', estilo: {display: 'none'}});
       sel.addEventListener('change', () => { suben(sel.files, clase); sel.value = ''; });
@@ -220,7 +222,7 @@ export function panelProyecto(cliente) {
         h('.acciones', {estilo: {marginTop: '10px'}},
           h('button.btn.lima', {onclick: () => sel.click()}, '+ Subir ' + titulo.toLowerCase()),
           sel)),
-        {subtitulo: 'PDF o foto de la factura'});
+        {subtitulo});
     }
 
     /* --- galería --- */
@@ -340,6 +342,9 @@ export function panelProyecto(cliente) {
         'Sube aquí las facturas de la luz (mejor 2 o 3 recientes).'),
       zonaFactura('Factura de gas / combustible', 'factura_gas', facturasGas,
         'Sube aquí las facturas del gas, gasóleo o propano.'),
+      zonaFactura('Distribución de las placas', 'distribucion_placas', distribucion,
+        'Sube la imagen de cómo van las placas en el tejado (captura de Open Solar).',
+        'La ve el instalador de fotovoltaica en su app · nunca el cliente'),
       tarjeta('Fotos de la vivienda (' + fotos.length + ')', h('div', {'data-zona': 'foto'}, subidor, rejillaFotos),
         {subtitulo: 'Tejado, cuadro eléctrico, caldera, radiadores, sitio de la máquina…'}),
       tarjeta('Otros documentos (' + docs.length + ')', listaDocs),

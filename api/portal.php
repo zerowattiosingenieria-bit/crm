@@ -50,6 +50,9 @@ const PORTAL_VE_CLIENTE = ['obra_foto', 'legalizacion', 'certificado', 'manual',
 const PORTAL_VE_CONTRATA = ['foto', 'foto_antes', 'documento_instalador'];
 /* Clases que NUNCA salen del CRM (ni al instalador ni al cliente), aunque alguien las marque. */
 const PORTAL_NUNCA_FUERA = ['proyecto', 'direccion', 'dni'];
+/* 01/12/2026 (Nando): lo que SÍ ve el instalador de fotovoltaica: la distribución de las placas. Nunca el cliente. */
+const PORTAL_VE_FV = ['distribucion_placas'];
+const PORTAL_NUNCA_CLIENTE = ['proyecto', 'direccion', 'dni', 'distribucion_placas'];
 const PORTAL_FASES = [
   'fotovoltaica' => [
     ['llegada', 'Llegada y replanteo', false, ''], ['estructura', 'Estructura montada', true, ''],
@@ -432,7 +435,7 @@ function portalTextoCliente_(array $e): string {
 }
 
 function portalVeCliente_(array $a): bool {
-  return normal_($a['visible_cliente'] ?? '') === 'si' && !in_array(normal_($a['clase']), PORTAL_NUNCA_FUERA, true);
+  return normal_($a['visible_cliente'] ?? '') === 'si' && !in_array(normal_($a['clase']), PORTAL_NUNCA_CLIENTE, true);
 }
 
 /** Lo que espera la aprobación de Rubén o dirección. */
@@ -442,7 +445,7 @@ function portalPendiente_(array $a): bool {
 
 function portalArchivoPublico_(array $a): array {
   $clase = normal_($a['clase']);
-  $nombres = PORTAL_CLASES + ['aceptacion' => 'Contrato / aceptación', 'foto' => 'Foto de la visita', 'proyecto' => 'Proyecto técnico'];
+  $nombres = PORTAL_CLASES + ['aceptacion' => 'Contrato / aceptación', 'foto' => 'Foto de la visita', 'proyecto' => 'Proyecto técnico', 'distribucion_placas' => 'Distribución de las placas'];
   return ['id' => $a['id'], 'nombre' => txt_($a['nombre']), 'clase' => $clase, 'clase_nombre' => $nombres[$clase] ?? 'Documento',
           'mime' => txt_($a['mime']), 'subido' => txt_($a['subido']), 'miniatura' => txt_($a['miniatura']), 'notas' => txt_($a['notas']),
           'obra_id' => txt_($a['obra_id'] ?? '')];
@@ -583,6 +586,7 @@ function portalObraCompleta_(array $o, string $para): array {
     if ($para !== 'zw' && in_array(normal_($a['clase'] ?? ''), PORTAL_NUNCA_FUERA, true)) return false;
     if (mismo_($a['obra_id'] ?? '', $o['id'])) return true;
     if ($para === 'zw') return txt_($a['obra_id'] ?? '') === '' && normal_($a['clase']) !== 'direccion';
+    if (in_array(normal_($a['clase']), PORTAL_VE_FV, true)) return normal_($o['especialidad'] ?? '') === 'fotovoltaica';
     return in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true);
   }));
   usort($archivos, fn($a, $b) => strcmp(txt_($b['subido']), txt_($a['subido'])));
@@ -887,6 +891,7 @@ function portalPuedeVerArchivo_(array $c, array $a): bool {
   foreach (filtrar_('OBRAS', fn($o) => mismo_($o['contrata_id'], $c['id']) && normal_($o['estado']) !== 'cancelada') as $o) {
     if (mismo_($a['obra_id'] ?? '', $o['id'])) return true;
     if (mismo_($a['cliente_id'], $o['cliente_id']) && in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true)) return true;
+    if (mismo_($a['cliente_id'], $o['cliente_id']) && in_array(normal_($a['clase']), PORTAL_VE_FV, true) && normal_($o['especialidad'] ?? '') === 'fotovoltaica') return true;
   }
   return false;
 }
@@ -1391,7 +1396,7 @@ function accVisibleArchivoPortal_(array $u, array $p): array {
   $a = buscar1_('ARCHIVOS', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
   if (!$a) return ['ok' => false, 'error' => 'No existe ese archivo.'];
   if (normal_($a['clase']) === 'direccion') return ['ok' => false, 'error' => 'Los documentos de dirección no se enseñan al cliente.'];
-  if (!empty($p['visible']) && in_array(normal_($a['clase']), PORTAL_NUNCA_FUERA, true)) return ['ok' => false, 'error' => 'Nuestro proyecto (y los documentos internos) no se enseñan nunca al cliente.'];
+  if (!empty($p['visible']) && in_array(normal_($a['clase']), PORTAL_NUNCA_CLIENTE, true)) return ['ok' => false, 'error' => 'Nuestro proyecto (y los documentos internos) no se enseñan nunca al cliente.'];
   $si = !empty($p['visible']);
   $antes = normal_($a['visible_cliente'] ?? '');
   actualizar_('ARCHIVOS', $a['id'], ['visible_cliente' => $si ? 'si' : 'no', 'aprobado_por' => $u['id'], 'aprobado' => ahora_()]);
