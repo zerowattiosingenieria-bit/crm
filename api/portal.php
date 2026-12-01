@@ -45,8 +45,11 @@ const PORTAL_CLASES = [
    archivo se ve solo: entra «pendiente» y Rubén o dirección lo aprueban o lo
    deniegan (ARCHIVOS.visible_cliente = si | no | pendiente). */
 const PORTAL_VE_CLIENTE = ['obra_foto', 'legalizacion', 'certificado', 'manual', 'garantia', 'documento_cliente', 'aceptacion'];
-/* Lo que el instalador ve de la carpeta del cliente, además de lo de su obra. */
-const PORTAL_VE_CONTRATA = ['foto', 'foto_antes', 'documento_instalador', 'proyecto'];
+/* Lo que el instalador ve de la carpeta del cliente, además de lo de su obra.
+   01/12/2026 (Nando): «nuestro proyecto nunca se lo muestres a un instalador ni al cliente». */
+const PORTAL_VE_CONTRATA = ['foto', 'foto_antes', 'documento_instalador'];
+/* Clases que NUNCA salen del CRM (ni al instalador ni al cliente), aunque alguien las marque. */
+const PORTAL_NUNCA_FUERA = ['proyecto', 'direccion', 'dni'];
 const PORTAL_FASES = [
   'fotovoltaica' => [
     ['llegada', 'Llegada y replanteo', false, ''], ['estructura', 'Estructura montada', true, ''],
@@ -429,7 +432,7 @@ function portalTextoCliente_(array $e): string {
 }
 
 function portalVeCliente_(array $a): bool {
-  return normal_($a['visible_cliente'] ?? '') === 'si' && normal_($a['clase']) !== 'direccion' && normal_($a['clase']) !== 'dni';
+  return normal_($a['visible_cliente'] ?? '') === 'si' && !in_array(normal_($a['clase']), PORTAL_NUNCA_FUERA, true);
 }
 
 /** Lo que espera la aprobación de Rubén o dirección. */
@@ -577,6 +580,7 @@ function portalObraCompleta_(array $o, string $para): array {
   }
   $archivos = array_values(array_filter(leer_('ARCHIVOS'), function ($a) use ($o, $para) {
     if (!mismo_($a['cliente_id'], $o['cliente_id'])) return false;
+    if ($para !== 'zw' && in_array(normal_($a['clase'] ?? ''), PORTAL_NUNCA_FUERA, true)) return false;
     if (mismo_($a['obra_id'] ?? '', $o['id'])) return true;
     if ($para === 'zw') return txt_($a['obra_id'] ?? '') === '' && normal_($a['clase']) !== 'direccion';
     return in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true);
@@ -875,6 +879,7 @@ function portalDescargar_(array $c, array $p): array {
 }
 
 function portalPuedeVerArchivo_(array $c, array $a): bool {
+  if (in_array(normal_($a['clase'] ?? ''), PORTAL_NUNCA_FUERA, true)) return false;
   if (normal_($c['tipo']) === 'cliente') return mismo_($a['cliente_id'], $c['cliente_id']) && portalVeCliente_($a);
   /* Con una visita agendada a ese cliente ve sus fotos y lo que se le deja al instalador. */
   if (in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true) && buscar1_('VISITAS_INSTALADOR', fn($v) => mismo_($v['contrata_id'], $c['id']) &&
@@ -1318,7 +1323,7 @@ function accGuardarObraPortal_(array $u, array $p): array {
     $cli = buscar1_('CLIENTES', fn($x) => mismo_($x['id'], $o['cliente_id'])) ?: [];
     portalCorreo_(txt_($cta['email']), 'Nueva obra asignada · Zero Wattios', 'Tienes una obra nueva',
       '<p>Te hemos asignado la obra de <b>' . htmlspecialchars(txt_($cli['municipio'] ?? '') ?: txt_($cli['direccion'] ?? '')) . '</b>' .
-      (txt_($o['fecha_prevista']) !== '' ? ' para el <b>' . htmlspecialchars($o['fecha_prevista']) . '</b>' : '') . '.</p><p>Toda la información (equipos, ubicaciones, fotos y proyecto) está en tu app.</p>', $cta);
+      (txt_($o['fecha_prevista']) !== '' ? ' para el <b>' . htmlspecialchars($o['fecha_prevista']) . '</b>' : '') . '.</p><p>Toda la información (equipos, ubicaciones y fotos) está en tu app.</p>', $cta);
   }
   registrar_($u, $ya ? 'portal_editar_obra' : 'portal_alta_obra', 'OBRAS', $o['id'], txt_($o['especialidad']) . ' · ' . txt_($o['contrata_id']));
   return ['ok' => true, 'obra' => portalObraCompleta_($o, 'zw')];
@@ -1386,6 +1391,7 @@ function accVisibleArchivoPortal_(array $u, array $p): array {
   $a = buscar1_('ARCHIVOS', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
   if (!$a) return ['ok' => false, 'error' => 'No existe ese archivo.'];
   if (normal_($a['clase']) === 'direccion') return ['ok' => false, 'error' => 'Los documentos de dirección no se enseñan al cliente.'];
+  if (!empty($p['visible']) && in_array(normal_($a['clase']), PORTAL_NUNCA_FUERA, true)) return ['ok' => false, 'error' => 'Nuestro proyecto (y los documentos internos) no se enseñan nunca al cliente.'];
   $si = !empty($p['visible']);
   $antes = normal_($a['visible_cliente'] ?? '');
   actualizar_('ARCHIVOS', $a['id'], ['visible_cliente' => $si ? 'si' : 'no', 'aprobado_por' => $u['id'], 'aprobado' => ahora_()]);
