@@ -383,7 +383,8 @@ function permisos_(array $u): array {
   /* Los Gantt, solo las personas de GANTT_USUARIOS (config.php). */
   $o['gantt'] = veGantt_($u);
   /* 23/11/2026: los captadores también, pero solo con las instalaciones de sus clientes. */
-  $o['calfechas'] = in_array(txt_($u['id'] ?? ''), defined('CALFECHAS_USUARIOS') ? CALFECHAS_USUARIOS : [], true) || normal_($u['rol'] ?? '') === 'captador';
+  /* 03/12/2026: y los comerciales, solo con las de sus clientes (Nando, que también vende, lo ve todo). */
+  $o['calfechas'] = in_array(txt_($u['id'] ?? ''), defined('CALFECHAS_USUARIOS') ? CALFECHAS_USUARIOS : [], true) || in_array(normal_($u['rol'] ?? ''), ['captador', 'comercial'], true);
   $o['controlsub'] = in_array(txt_($u['id'] ?? ''), defined('CONTROL_SUB_USUARIOS') ? CONTROL_SUB_USUARIOS : [], true);
   /* 25/11/2026 (Nando): «lo que ve la gestoría» solo lo ven Fernando, Nando, el superadmin y Rubén. */
   $o['vistagestoria'] = in_array(txt_($u['id'] ?? ''), ['U-000001', 'U-000002', 'U-000003', 'U-000004'], true);

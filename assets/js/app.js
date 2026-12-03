@@ -242,7 +242,7 @@ function rutaActual() {
    abajo del menú y queda guardado en ese aparato. */
 const K_MENU = 'zw.crm.menuSimple';
 const MENU_CORTO = {
-  captador: ['inicio', 'agenda', 'fichas', 'captaciones', 'clientes', 'operaciones', 'calinstalaciones', 'parte', 'tramites', 'incidencias', 'avisar', 'perfil'],
+  captador: ['inicio', 'agenda', 'fichas', 'captaciones', 'clientes', 'operaciones', 'calinstalaciones', 'calfechas', 'parte', 'tramites', 'incidencias', 'avisar', 'perfil'],
   comercial: ['inicio', 'agenda', 'visitas', 'sinenviar', 'controlsub', 'vistagestoria', 'clientes', 'visor', 'cotizador', 'operaciones', 'calinstalaciones', 'calfechas', 'parte', 'incidencias', 'avisar', 'perfil'],
   otro: ['inicio', 'tablero', 'incidencias', 'agenda', 'visitas', 'sinenviar', 'clientes', 'operaciones', 'calinstalaciones', 'calfechas', 'gantt', 'seguimiento', 'subcontratas', 'controlsub', 'tramites', 'captaciones', 'fichas', 'estadisticas', 'dinero', 'vistagestoria', 'perfil']
 };

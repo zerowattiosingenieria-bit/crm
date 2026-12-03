@@ -266,19 +266,22 @@ function accGanttEquipo_(array $u, array $p): array {
   return ['ok' => true, 'mes' => $mes, 'hoy' => hoyISO_(), 'personas' => array_values($personas), 'dias' => $dias ?: new stdClass()];
 }
 
-/* ---------- calendario FECHAS (superadmin, Nando y Fernando: todo; captadores: solo sus clientes, 23/11/2026) ---------- */
+/* ---------- calendario FECHAS (superadmin, Nando y Fernando: todo; captadores: solo sus clientes, 23/11/2026;
+   comerciales: solo sus clientes, 03/12/2026 «y los comerciales igual, salvo Nando que ve todas») ---------- */
 function veCalFechas_(array $u): bool {
-  return in_array(txt_($u['id'] ?? ''), defined('CALFECHAS_USUARIOS') ? CALFECHAS_USUARIOS : [], true) || normal_($u['rol'] ?? '') === 'captador';
+  return in_array(txt_($u['id'] ?? ''), defined('CALFECHAS_USUARIOS') ? CALFECHAS_USUARIOS : [], true) || in_array(normal_($u['rol'] ?? ''), ['captador', 'comercial'], true);
 }
 
 function accCalendarioFechas_(array $u, array $p): array {
-  if (!veCalFechas_($u)) return ['ok' => false, 'error' => 'Este calendario solo lo ven el superadmin, Nando, Fernando y los captadores (sus clientes).'];
+  if (!veCalFechas_($u)) return ['ok' => false, 'error' => 'Este calendario solo lo ven dirección, los captadores y los comerciales (sus clientes).'];
   $g = accGantt_(['id' => GANTT_USUARIOS[0]], $p);   // mismos datos, sin órdenes
   $opsG = $g['operaciones'] ?? []; $evs = $g['eventos'] ?? [];
   $soloCap = !in_array(txt_($u['id'] ?? ''), defined('CALFECHAS_USUARIOS') ? CALFECHAS_USUARIOS : [], true);
   if ($soloCap) {
     $mios = [];
+    $esCom = normal_($u['rol'] ?? '') === 'comercial';
     foreach (leer_('CLIENTES') as $c) {
+      if ($esCom) { if (esComercialDe_($u, $c)) $mios[txt_($c['id'])] = true; continue; }
       $cap = function_exists('captadorDeCliente_') ? captadorDeCliente_($c) : txt_($c['captador_id'] ?? '');
       if ($cap === txt_($u['id'])) $mios[txt_($c['id'])] = true;
     }
