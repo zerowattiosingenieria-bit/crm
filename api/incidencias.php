@@ -51,6 +51,11 @@ function veIncidencia_(array $u, array $inc, array $clientes): bool {
   return $cli ? veCliente_($u, $cli) : false;
 }
 
+/** Dirección y captadores pueden darlas por resueltas (con el motivo). */
+function puedeResolverInc_(array $u): bool {
+  return esDireccionInc_($u) || (permisos_($u)['alcance'] ?? '') === 'captador';
+}
+
 const CORREOS_URGENTES_INC = ['rubenleon@zerowattios.com', 'fernandogarcia@zerowattios.com'];
 const CORREO_RESUMEN_INC = 'fernandogarcia@zerowattios.com';
 const URL_INCIDENCIAS = 'https://crm.zerowattios.com/#incidencias';
@@ -227,7 +232,7 @@ function accIncidencias_(array $u, array $p): array {
   $abiertas = array_values(array_filter($todas, fn($i) => $i['estado'] === 'abierta'));
   $lista = $ver === 'todas' ? $todas : array_values(array_filter($todas, fn($i) => $i['estado'] === ($ver === 'resueltas' ? 'resuelta' : 'abierta')));
   $mes = substr(hoyISO_(), 0, 7);
-  return ['ok' => true, 'direccion' => $dir, 'incidencias' => ordenarIncidencias_($lista, normal_($p['orden'] ?? '') ?: 'urgencia'),
+  return ['ok' => true, 'direccion' => $dir, 'puede_resolver' => puedeResolverInc_($u), 'incidencias' => ordenarIncidencias_($lista, normal_($p['orden'] ?? '') ?: 'urgencia'),
     'cuentas' => [
       'abiertas' => count($abiertas),
       'alta' => count(array_filter($abiertas, fn($i) => $i['urgencia'] === 'alta')),
@@ -253,10 +258,12 @@ function guardarIncidenciaInterna_(array $u, array $p): array {
   asegurarHoja_('INCIDENCIAS');
   $dir = esDireccionInc_($u);
   $d = is_array($p['incidencia'] ?? null) ? $p['incidencia'] : [];
-  /* Captadores y comerciales: sin responsable, sin resolver ni reabrir. */
+  /* Captadores y comerciales: sin responsable ni reabrir. 03/12/2026 (Nando): «los captadores las
+     pueden dar por resueltas metiendo el motivo»; los comerciales solo apuntan. */
   if (!$dir) {
-    unset($d['responsable_id'], $d['solucion']);
-    if (array_key_exists('estado', $d) && normal_($d['estado']) !== 'abierta') return ['ok' => false, 'error' => 'Darla por resuelta es cosa de dirección. Apunta la actualización y ellos la cierran.'];
+    unset($d['responsable_id']);
+    if (array_key_exists('estado', $d) && normal_($d['estado']) === 'resuelta' && !puedeResolverInc_($u)) return ['ok' => false, 'error' => 'Darla por resuelta es cosa de dirección o del captador. Apunta la actualización.'];
+    if (!puedeResolverInc_($u)) unset($d['solucion']);
   }
   $todas = leer_('INCIDENCIAS');
   $actual = null;

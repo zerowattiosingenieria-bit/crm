@@ -57,7 +57,8 @@ export async function vistaIncidencias({ir}) {
     const [urgTxt, urgCls] = URG[i.urgencia] || URG.media;
     const abierta = i.estado === 'abierta';
     const dir = !!datos.direccion;
-    const nota = h('textarea', {rows: 3, placeholder: abierta ? (dir ? 'Actualización o cómo se ha solucionado…' : 'Qué te ha dicho el cliente, qué has hecho…') : 'Motivo para reabrirla (opcional)…',
+    const resuelve = dir || !!datos.puede_resolver;
+    const nota = h('textarea', {rows: 3, placeholder: abierta ? (resuelve ? 'Actualización o cómo se ha solucionado…' : 'Qué te ha dicho el cliente, qué has hecho…') : 'Motivo para reabrirla (opcional)…',
       estilo: {width: '100%', resize: 'vertical'}});
     const ocupado = async (boton, fn) => {
       boton.disabled = true;
@@ -106,7 +107,7 @@ export async function vistaIncidencias({ir}) {
 
     const der = h('div', {estilo: {display: 'flex', flexDirection: 'column', gap: '6px'}},
       abierta || dir ? nota : null,
-      h('div', {estilo: {display: 'flex', gap: '6px', flexWrap: 'wrap'}}, abierta ? (dir ? [bGuardar, bResolver] : [bGuardar]) : (dir ? [bReabrir] : [])));
+      h('div', {estilo: {display: 'flex', gap: '6px', flexWrap: 'wrap'}}, abierta ? (resuelve ? [bGuardar, bResolver] : [bGuardar]) : (dir ? [bReabrir] : [])));
 
     return h('div.incidencia', {estilo: {display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(220px, 2fr)', gap: '12px',
       padding: '12px 0', borderBottom: '1px solid var(--linea, #e5e5e0)',
@@ -133,7 +134,9 @@ export async function vistaIncidencias({ir}) {
         {acciones: h('button.btn.primario', {onclick: () => ventanaNueva(null)}, '+ Nueva incidencia'),
          subtitulo: datos.direccion
            ? 'Abiertas primero: urgencia alta, media y baja, y dentro de cada una la más antigua arriba. Escribe al lado cómo va o cómo se ha solucionado y pulsa «✓ Resuelta». Las urgentes llegan al momento por correo a Rubén y a Fernando.'
-           : 'Solo las de tus clientes. Apunta al lado lo que te diga el cliente; Rubén y Fernando la gestionan y la dan por resuelta. Si es urgente, ponla en «Alta»: les llega un correo al momento.'}));
+           : datos.puede_resolver
+             ? 'Solo las de tus clientes. Apunta al lado lo que te diga el cliente y, cuando esté solucionada, escribe el motivo y pulsa «✓ Resuelta». Si es urgente, ponla en «Alta»: a Rubén y a Fernando les llega un correo al momento.'
+             : 'Solo las de tus clientes. Apunta al lado lo que te diga el cliente; Rubén y Fernando la gestionan y la dan por resuelta. Si es urgente, ponla en «Alta»: les llega un correo al momento.'}));
   }
 
   cargar();
