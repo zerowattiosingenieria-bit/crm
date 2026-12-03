@@ -27,10 +27,8 @@ const DATOS_WIXER = [['compania_actual', 'Compañía actual'], ['compania_nueva'
   ['ref_catastral', 'Ref. catastral'], ['factura', 'Nº factura']];
 const DATOS_CAE = [['contrato', 'Nº contrato'], ['fecha_financiacion', 'Fecha financiación']];
 const carpetaUrl = id => id ? 'https://drive.google.com/drive/folders/' + id : '';
-/* Mismo reparto que el servidor: CAEs → Abraham (+ dirección); WIXER → Sandra y Abraham (+ dirección). */
-const VEN = {cae: ['abraham'], wixer: ['sandra', 'abraham']};
-export const tiposTramites = () => api.esDireccion() ? ['cae', 'wixer']
-  : ['cae', 'wixer'].filter(t => VEN[t].includes(normal((api.estado.usuario || {}).usuario)));
+/* Mismo reparto que el servidor (02/12/2026): cada captador lleva los CAE y WIXER de sus clientes; dirección, todos. */
+export const tiposTramites = () => (api.esDireccion() || (api.estado.usuario || {}).rol === 'captador') ? ['cae', 'wixer'] : [];
 export const veTramites = () => tiposTramites().length > 0;
 const etEstado = e => marca((ESTADO[e] || [e])[0], (ESTADO[e] || [])[1]);
 

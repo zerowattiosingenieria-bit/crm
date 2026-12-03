@@ -68,14 +68,21 @@ function esAurusDirTra_(string $direccion): bool {
 }
 
 function esDireccionTra_(array $u): bool { return (permisos_($u)['alcance'] ?? '') === 'todo'; }
+/* Nuevo reparto (02/12/2026, orden de Nando): «que cada captador se ocupe de
+   sus CAEs y WIXER». Cada captador ve y lleva los CAE y WIXER de SUS clientes
+   (captador de la ficha); dirección los ve todos. Los expedientes sin cliente
+   enlazado solo los ve dirección. */
+function esCaptadorTra_(array $u): bool { return (permisos_($u)['alcance'] ?? '') === 'captador'; }
 function tiposVisiblesTra_(array $u): array {
-  if (esDireccionTra_($u)) return TIPOS_TRAMITE;
-  $yo = normal_($u['usuario'] ?? '');
-  $cfg = config_();
-  return array_values(array_filter(TIPOS_TRAMITE, function ($t) use ($yo, $cfg) {
-    $lista = array_map('normal_', explode(',', txt_($cfg['tramites_' . $t . '_usuarios'] ?? '') ?: VEN_TRAMITE[$t]));
-    return $yo !== '' && in_array($yo, $lista, true);
-  }));
+  if (esDireccionTra_($u) || esCaptadorTra_($u)) return TIPOS_TRAMITE;
+  return [];
+}
+/** ¿Puede este usuario ver/llevar este expediente? */
+function veTramite_(array $u, array $t, array $clientes): bool {
+  if (esDireccionTra_($u)) return true;
+  if (!esCaptadorTra_($u)) return false;
+  $cli = $clientes[txt_($t['cliente_id'] ?? '')] ?? null;
+  return $cli ? veCliente_($u, $cli) : false;
 }
 function exigirDireccionTra_(array $u, string $tipo = ''): void {
   $ve = tiposVisiblesTra_($u);
@@ -173,7 +180,7 @@ function accTramites_(array $u, array $p): array {
   $tipo = normal_($p['tipo'] ?? '');
   $ve = tiposVisiblesTra_($u);
   $lista = array_map(fn($t) => tramitePublico_($t, $clientes, $usuarios, $fin),
-    array_values(array_filter(leer_('TRAMITES'), fn($t) => in_array(normal_($t['tipo'] ?? ''), $ve, true) && ($tipo === '' || normal_($t['tipo'] ?? '') === $tipo)
+    array_values(array_filter(leer_('TRAMITES'), fn($t) => in_array(normal_($t['tipo'] ?? ''), $ve, true) && veTramite_($u, $t, $clientes) && ($tipo === '' || normal_($t['tipo'] ?? '') === $tipo)
       && !esAurusTra_($clientes[txt_($t['cliente_id'] ?? '')] ?? null) && !esAurusDirTra_(txt_($t['direccion'] ?? '')))));
   $lista = ordenar_($lista, function ($a, $b) {
     $ca = $a['estado'] === 'cancelado' ? 1 : 0; $cb = $b['estado'] === 'cancelado' ? 1 : 0;
@@ -196,10 +203,7 @@ function accTramites_(array $u, array $p): array {
   }
   $cfg = config_();
   $resp = [];
-  foreach ($ve as $t) {
-    $r = buscar1_('USUARIOS', fn($x) => normal_($x['usuario'] ?? '') === RESPONSABLE_TRAMITE[$t]);
-    $resp[$t] = txt_($r['nombre'] ?? '') ?: ucfirst(RESPONSABLE_TRAMITE[$t]);
-  }
+  foreach ($ve as $t) $resp[$t] = esCaptadorTra_($u) ? txt_($u['nombre'] ?? '') : 'el captador de cada cliente';
   return ['ok' => true, 'tramites' => $lista, 'cuentas' => $cuentas, 'finanzas' => $fin, 'tipos' => $ve, 'responsables' => $resp,
     'docs_cae' => DOCS_CAE, 'estados' => ESTADOS_TRAMITE,
     'carpetas' => ['cae' => txt_($cfg['drive_caes'] ?? '') ?: '1NjmgQN7WI7ytY7rfr4e-xXL3asco03Bs',
@@ -258,6 +262,13 @@ function accGuardarTramite_(array $u, array $p): array {
     if (!$actual) return ['ok' => false, 'error' => 'Ese trámite ya no existe.'];
   }
   exigirDireccionTra_($u, $actual ? txt_($actual['tipo']) : normal_($d['tipo'] ?? ''));
+  if (!esDireccionTra_($u)) {
+    $cliIdx = indexar_(leer_('CLIENTES'));
+    if ($actual && !veTramite_($u, $actual, $cliIdx)) return ['ok' => false, 'error' => 'Ese expediente no es de un cliente tuyo.'];
+    $nuevoCli = txt_($d['cliente_id'] ?? '');
+    if ($nuevoCli !== '' && !(isset($cliIdx[$nuevoCli]) && veCliente_($u, $cliIdx[$nuevoCli]))) return ['ok' => false, 'error' => 'Ese cliente no es tuyo.'];
+    if (!$actual && $nuevoCli === '') return ['ok' => false, 'error' => 'Elige uno de tus clientes.'];
+  }
   if (($d['cliente_id'] ?? '') !== '') {
     $cliD = buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $d['cliente_id']));
     if (!$cliD) return ['ok' => false, 'error' => 'Ese cliente no existe.'];
@@ -294,7 +305,7 @@ function accGuardarTramite_(array $u, array $p): array {
  * mandan desde el Excel si se pide «estados»).
  */
 function accImportarTramites_(array $u, array $p): array {
-  exigirDireccionTra_($u);
+  if (!esDireccionTra_($u)) throw new Exception('Solo dirección.');
   asegurarHoja_('TRAMITES');
   $fin = !empty(permisos_($u)['finanzas']);
   $filas = is_array($p['tramites'] ?? null) ? $p['tramites'] : [];
