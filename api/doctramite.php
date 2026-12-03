@@ -31,7 +31,9 @@ const DOCS_TRAMITE = [
   'registro'     => ['registro_autoconsumo', 'Registro de autoconsumo', 'fv', 'instalada', 1, 'tramite', '🗂️'],
   'cite'         => ['cite', 'CITE (instalación térmica)', 'aero', 'instalada', 1, 'tramite', '🔥'],
   'puesta'       => ['acta_puesta_marcha', 'Acta de puesta en marcha', 'aero', 'instalada', 1, 'tramite', '🔧'],
-  'cae'          => ['cae', 'CAE (certificado de ahorro)', 'aero', 'instalada', 1, 'tramite', '♻️'],
+  /* 03/12/2026 (Nando): «los CAE son dos documentos». */
+  'cae'          => ['cae', 'CAE · documento 1 de 2', 'aero', 'instalada', 1, 'tramite', '♻️'],
+  'cae2'         => ['cae', 'CAE · documento 2 de 2', 'aero', 'instalada', 2, 'tramite', '♻️'],
   'wixer'        => ['wixer', 'Cambio de compañía (WIXER)', 'fv', 'instalada', 1, 'tramite', '🔌'],
   'cee_despues'  => ['certificado_energetico', 'Certificado energético (después)', 'ambos', 'instalada', 2, 'tramite', '📈'],
 ];
@@ -98,15 +100,15 @@ function docsTramiteDe_(array $cli, ?array $usuariosPorId = null): array {
     $archivo = $lista[$min - 1] ?? null;
     $toca = $fase >= DOCT_FASE[$desde];
     $estado = $archivo ? 'ok' : ($toca ? 'falta' : 'luego');
-    if (isset(DOCT_OPCIONALES[$k])) {
-      if (noHaceFalta_($k, $cli['id'])) $estado = 'no_aplica';
-      elseif (!$archivo && tramiteHecho_($k, $cli['id'])) $estado = 'ok';
+    if (isset(DOCT_OPCIONALES[$tipo])) {
+      if (noHaceFalta_($tipo, $cli['id'])) $estado = 'no_aplica';
+      elseif (!$archivo && tramiteHecho_($tipo, $cli['id'])) $estado = 'ok';
     }
     if ($estado === 'falta') { $faltan++; $nombresFaltan[] = $nombre; }
     $docs[] = ['clave' => $k, 'tipo_doc' => $tipo, 'nombre' => $nombre, 'icono' => $ico, 'grupo' => $grupo,
                'estado' => $estado, 'archivo' => $archivo,
                'cuando' => $desde === 'firmada' ? 'desde la firma' : 'al terminar la instalación',
-               'responsable' => $grupo === 'tramite' ? 'Rubén' : 'Comercial / captador', 'opcional' => isset(DOCT_OPCIONALES[$k])];
+               'responsable' => $grupo === 'tramite' ? 'Rubén' : 'Comercial / captador', 'opcional' => isset(DOCT_OPCIONALES[$tipo]), 'que' => $tipo];
   }
   return ['aplica' => true, 'docs' => $docs, 'faltan' => $faltan, 'nombres_faltan' => $nombresFaltan,
           'fv' => $fv, 'aero' => $aero, 'fase' => $fase === 2 ? 'instalada' : 'firmada'];

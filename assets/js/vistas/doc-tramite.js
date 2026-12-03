@@ -42,7 +42,7 @@ function casilla(c, d, puede, recargar) {
   const k = COLOR[d.estado];
   const subir = (d.grupo === 'tramite' ? puede : true) && d.estado !== 'ok' && d.estado !== 'no_aplica';
   const botonNo = d.opcional && puede && d.estado !== 'ok' ? h('button.btn.mini', {class: 'doct-no', onclick: async () => {
-    try { await api.pedir('noHaceFaltaTramite', {cliente_id: c.id, que: d.clave, no_hace_falta: d.estado !== 'no_aplica'});
+    try { await api.pedir('noHaceFaltaTramite', {cliente_id: c.id, que: d.que || d.clave, no_hace_falta: d.estado !== 'no_aplica'});
       aviso(d.estado !== 'no_aplica' ? d.nombre + ': no hace falta' : d.nombre + ': vuelve a hacer falta'); recargar(); } catch (e) { avisoError(e); }
   }}, d.estado === 'no_aplica' ? '↩ Sí hace falta' : '🚫 No hace falta') : null;
   return h('div', {class: 'doct-casilla', 'data-clave': d.clave, estilo: {background: k.fondo, border: '2px solid ' + k.borde, borderRadius: '12px',
