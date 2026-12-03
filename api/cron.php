@@ -10,6 +10,8 @@
  *   copiaDiaria_()          todos los días 03:10 y 19:15 (volcado .sql.gz + JSON comprimido a Drive)
  *   avisoPuertasSemana('')  lunes 08:00
  *   recordatoriosCRM()      todos los días 13:30 y 19:30
+ *   resumenIncidencias_()   todos los días 08:00, 14:30 y 18:30 (correo a Fernando)
+ *   avisarUrgentesInc_()    cada tic: incidencias urgentes nuevas → correo a Rubén y Fernando
  *   sincronizar con GitHub  cada tic (cada 5 min)
  */
 
@@ -31,6 +33,10 @@ function tareasCron_(): array {
     ['casar_2140',      [1, 2, 3, 4, 5, 6, 7], '21:40', fn() => autoCasarCron_()],
     /* 28/11/2026 (Nando): pendientes sin novedades en 3 meses → «En frío»; negociando parado → recordatorio */
     ['enfriar_0640',    [1, 2, 3, 4, 5, 6, 7], '06:40', fn() => enfriarCron_()],
+    /* 03/12/2026 (Nando): tres correos al día con las incidencias por orden de urgencia */
+    ['incid_0800',      [1, 2, 3, 4, 5, 6, 7], '08:00', fn() => resumenIncidencias_('08:00')],
+    ['incid_1430',      [1, 2, 3, 4, 5, 6, 7], '14:30', fn() => resumenIncidencias_('14:30')],
+    ['incid_1830',      [1, 2, 3, 4, 5, 6, 7], '18:30', fn() => resumenIncidencias_('18:30')],
   ];
 }
 
@@ -107,6 +113,10 @@ function ejecutarCron_(string $raiz = ''): array {
     /* Apps de clientes y subcontratas: tickets fuera de plazo → aviso y escalado a Fernando. */
     if (function_exists('ticPortal_')) {
       try { $tp = ticPortal_(); if ($tp['avisos'] || $tp['escalados']) $hecho['portal'] = $tp; } catch (Throwable $e) { $hecho['portal'] = $e->getMessage(); }
+    }
+    /* Incidencias urgentes (alta) que hayan entrado por cualquier vía: correo al momento a Rubén y Fernando. */
+    if (function_exists('avisarUrgentesInc_')) {
+      try { $tu = avisarUrgentesInc_(); if ($tu) $hecho['urgentes'] = $tu; } catch (Throwable $e) { $hecho['urgentes'] = $e->getMessage(); }
     }
     /* Gestoría: informe a Nando cuando termina cada visita (gestoria.php). */
     if (function_exists('gestoriaInformeCron_')) {

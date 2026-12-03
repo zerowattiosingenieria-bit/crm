@@ -74,7 +74,7 @@ const VISTAS = {
   operaciones:  {titulo: 'Instalaciones',      pinta: vistaOperaciones},
   captaciones:  {titulo: 'Captaciones',        pinta: vistaCaptaciones},
   estadisticas: {titulo: 'Estadísticas',       pinta: vistaEstadisticas},
-  incidencias:  {titulo: 'Incidencias',        pinta: vistaIncidencias,   permiso: 'direccion'},
+  incidencias:  {titulo: 'Incidencias',        pinta: vistaIncidencias},
   tramites:     {titulo: 'CAEs y WIXER',       pinta: vistaTramites,      permiso: 'tramites'},
   seguimiento:  {titulo: 'Seguimiento de operaciones', pinta: vistaSeguimiento, permiso: 'direccion'},
   subcontratas: {titulo: 'Obras de subcontratas', pinta: vistaSubcontratas, permiso: 'direccion'},
@@ -137,6 +137,7 @@ function menuDe(rol) {
       {id: 'calfechas', et: 'Calendario FECHAS', ico: '📅'},
       {id: 'tramites', et: 'CAEs y WIXER', ico: '♻'},
       {id: 'estadisticas', et: 'Estadísticas del equipo', ico: '▥'},
+      {id: 'incidencias', et: 'Incidencias de mis clientes', ico: '⚠'},
       {id: 'avisar', et: 'Avisar incidencia', ico: '⚠'},
       {grupo: 'Lo mío'},
       {id: 'resumen', et: 'Mi resumen', ico: '◔'},
@@ -170,6 +171,7 @@ function menuDe(rol) {
       {id: 'operaciones', et: 'Mis instalaciones', ico: '⚡'},
       {id: 'calinstalaciones', et: 'Calendario de instalaciones', ico: '▦'},
       {id: 'calfechas', et: 'Calendario FECHAS', ico: '📅'},
+      {id: 'incidencias', et: 'Incidencias de mis clientes', ico: '⚠'},
       {id: 'avisar', et: 'Avisar incidencia', ico: '⚠'},
       {grupo: 'Lo mío'},
       {id: 'resumen', et: 'Mi resumen', ico: '◔'},
@@ -240,8 +242,8 @@ function rutaActual() {
    abajo del menú y queda guardado en ese aparato. */
 const K_MENU = 'zw.crm.menuSimple';
 const MENU_CORTO = {
-  captador: ['inicio', 'agenda', 'fichas', 'captaciones', 'clientes', 'operaciones', 'calinstalaciones', 'parte', 'tramites', 'avisar', 'perfil'],
-  comercial: ['inicio', 'agenda', 'visitas', 'sinenviar', 'controlsub', 'vistagestoria', 'clientes', 'visor', 'cotizador', 'operaciones', 'calinstalaciones', 'calfechas', 'parte', 'avisar', 'perfil'],
+  captador: ['inicio', 'agenda', 'fichas', 'captaciones', 'clientes', 'operaciones', 'calinstalaciones', 'parte', 'tramites', 'incidencias', 'avisar', 'perfil'],
+  comercial: ['inicio', 'agenda', 'visitas', 'sinenviar', 'controlsub', 'vistagestoria', 'clientes', 'visor', 'cotizador', 'operaciones', 'calinstalaciones', 'calfechas', 'parte', 'incidencias', 'avisar', 'perfil'],
   otro: ['inicio', 'tablero', 'incidencias', 'agenda', 'visitas', 'sinenviar', 'clientes', 'operaciones', 'calinstalaciones', 'calfechas', 'gantt', 'seguimiento', 'subcontratas', 'controlsub', 'tramites', 'captaciones', 'fichas', 'estadisticas', 'dinero', 'vistagestoria', 'perfil']
 };
 const menuCorto = () => { try { return localStorage.getItem(K_MENU) === '1'; } catch (e) { return false; } };

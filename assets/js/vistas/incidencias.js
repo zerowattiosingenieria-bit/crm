@@ -3,7 +3,9 @@
  * Listado ordenado por urgencia y fecha. Cada incidencia lleva al lado un
  * campo para apuntar cómo va o cómo se ha solucionado, y un botón para darla
  * por resuelta. Lo resuelto se guarda con su solución y se puede reabrir.
- * Solo la ve dirección (también se filtra en el servidor).
+ * 03/12/2026: dirección ve y gestiona todas; captadores y comerciales ven las de
+ * sus clientes (y las que abrieron), pueden abrirlas y apuntar actualizaciones,
+ * pero no darlas por resueltas (se filtra en el servidor).
  */
 
 import {h, poner, txt, fechaCorta, etiquetaCliente} from '../util.js';
@@ -11,6 +13,7 @@ import * as api from '../api.js';
 import {tarjeta, kpi, kpis, marca, cargando, filtros, ventanaFormulario, aviso, avisoError} from '../ui.js';
 
 const URG = {alta: ['Alta', 'mal'], media: ['Media', 'aviso'], baja: ['Baja', 'info']};
+const ORIGEN = {aviso: 'Aviso del equipo', whatsapp: 'WhatsApp', portal: 'App del cliente', agente: 'Centro de Mando'};
 const fechaHora = s => txt(s) ? fechaCorta(txt(s).slice(0, 10)) + (txt(s).length > 10 ? ' ' + txt(s).slice(11, 16) : '') : '';
 
 export async function vistaIncidencias({ir}) {
@@ -35,10 +38,10 @@ export async function vistaIncidencias({ir}) {
         {id: 'titulo', et: 'Qué pasa', requerido: true, ancho: 3, pista: 'Corto: «Megara 6 · salta el fusible con la aerotermia»'},
         {id: 'urgencia', et: 'Urgencia', tipo: 'select', opciones: [['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']], vacio: false},
         {id: 'fecha', et: 'Desde', tipo: 'fecha'},
-        {id: 'responsable_id', et: 'Responsable', tipo: 'select', opciones: (datos.responsables || []).map(r => [r.id, r.nombre]), vacio: 'Sin asignar'},
+        datos.direccion ? {id: 'responsable_id', et: 'Responsable', tipo: 'select', opciones: (datos.responsables || []).map(r => [r.id, r.nombre]), vacio: 'Sin asignar'} : null,
         {id: 'cliente_id', et: 'Cliente', tipo: 'select', opciones: opcionesClientes(), vacio: 'Sin cliente', ancho: 3},
         {id: 'detalle', et: 'Detalle', tipo: 'area', filas: 3, ancho: 3, pista: 'Hechos, importes y fechas'}
-      ],
+      ].filter(Boolean),
       valores: previa ? {...previa} : {urgencia: 'media', fecha: new Date().toLocaleDateString('sv-SE')},
       textoBoton: previa ? 'Guardar' : 'Crear incidencia',
       alGuardar: async d => {
@@ -53,7 +56,8 @@ export async function vistaIncidencias({ir}) {
   function fila(i) {
     const [urgTxt, urgCls] = URG[i.urgencia] || URG.media;
     const abierta = i.estado === 'abierta';
-    const nota = h('textarea', {rows: 3, placeholder: abierta ? 'Actualización o cómo se ha solucionado…' : 'Motivo para reabrirla (opcional)…',
+    const dir = !!datos.direccion;
+    const nota = h('textarea', {rows: 3, placeholder: abierta ? (dir ? 'Actualización o cómo se ha solucionado…' : 'Qué te ha dicho el cliente, qué has hecho…') : 'Motivo para reabrirla (opcional)…',
       estilo: {width: '100%', resize: 'vertical'}});
     const ocupado = async (boton, fn) => {
       boton.disabled = true;
@@ -86,7 +90,8 @@ export async function vistaIncidencias({ir}) {
       h('p.nota', {estilo: {margin: '4px 0'}},
         'Desde el ' + fechaCorta(i.fecha) + (abierta ? ' · ' + i.dias + ' día' + (i.dias === 1 ? '' : 's') + ' abierta' : ' · resuelta el ' + fechaHora(i.resuelta) +
           (i.resuelta_por ? ' por ' + i.resuelta_por : '')) +
-        (i.responsable ? ' · responsable: ' + i.responsable : '') + (i.creado_por ? ' · la abrió ' + i.creado_por : '')),
+        (i.responsable ? ' · responsable: ' + i.responsable : '') + (i.creado_por ? ' · la abrió ' + i.creado_por : '') +
+        ' · entrada: ' + (ORIGEN[i.origen] || i.origen || 'CRM') + ' · ' + i.id),
       i.detalle ? h('p', {estilo: {margin: '4px 0', whiteSpace: 'pre-wrap'}}, i.detalle) : null,
       !abierta && i.solucion ? h('p', {estilo: {margin: '6px 0', padding: '6px 8px', background: 'var(--fondo-2, #f1fadf)', borderRadius: '6px'}},
         h('b', 'Cómo se solucionó: '), i.solucion) : null,
@@ -100,7 +105,8 @@ export async function vistaIncidencias({ir}) {
         h('button.btn.mini', {onclick: () => ventanaNueva(i)}, 'Editar')));
 
     const der = h('div', {estilo: {display: 'flex', flexDirection: 'column', gap: '6px'}},
-      nota, h('div', {estilo: {display: 'flex', gap: '6px', flexWrap: 'wrap'}}, abierta ? [bGuardar, bResolver] : [bReabrir]));
+      abierta || dir ? nota : null,
+      h('div', {estilo: {display: 'flex', gap: '6px', flexWrap: 'wrap'}}, abierta ? (dir ? [bGuardar, bResolver] : [bGuardar]) : (dir ? [bReabrir] : [])));
 
     return h('div.incidencia', {estilo: {display: 'grid', gridTemplateColumns: 'minmax(0, 3fr) minmax(220px, 2fr)', gap: '12px',
       padding: '12px 0', borderBottom: '1px solid var(--linea, #e5e5e0)',
@@ -121,11 +127,13 @@ export async function vistaIncidencias({ir}) {
         kpi('Urgentes', String(c.alta || 0), 'urgencia alta', {estado: c.alta ? 'mal' : 'bien'}),
         kpi('Más de 7 días', String(c.viejas || 0), 'abiertas desde hace más de una semana', {estado: c.viejas ? 'mal' : 'bien'}),
         kpi('Resueltas este mes', String(c.resueltas_mes || 0), '', {estado: 'bien'})),
-      tarjeta(est.ver === 'resueltas' ? 'Incidencias resueltas' : est.ver === 'todas' ? 'Todas las incidencias' : 'Incidencias abiertas',
+      tarjeta((est.ver === 'resueltas' ? 'Incidencias resueltas' : est.ver === 'todas' ? 'Todas las incidencias' : 'Incidencias abiertas') + (datos.direccion ? '' : ' de tus clientes'),
         h('div', f.nodo,
           lista.length ? h('div', lista.map(fila)) : h('p.nota', est.ver === 'resueltas' ? 'Todavía no hay incidencias resueltas.' : 'No hay incidencias abiertas. 👍')),
         {acciones: h('button.btn.primario', {onclick: () => ventanaNueva(null)}, '+ Nueva incidencia'),
-         subtitulo: 'Abiertas primero: urgencia alta, media y baja, y dentro de cada una la más antigua arriba. Escribe al lado cómo va o cómo se ha solucionado y pulsa «✓ Resuelta».'}));
+         subtitulo: datos.direccion
+           ? 'Abiertas primero: urgencia alta, media y baja, y dentro de cada una la más antigua arriba. Escribe al lado cómo va o cómo se ha solucionado y pulsa «✓ Resuelta». Las urgentes llegan al momento por correo a Rubén y a Fernando.'
+           : 'Solo las de tus clientes. Apunta al lado lo que te diga el cliente; Rubén y Fernando la gestionan y la dan por resuelta. Si es urgente, ponla en «Alta»: les llega un correo al momento.'}));
   }
 
   cargar();
@@ -170,7 +178,7 @@ export async function vistaAvisarIncidencia({id, ir}) {
       if (!r.ok) throw new Error(r.error || 'No se ha podido enviar.');
       aviso('Incidencia enviada a dirección.');
       poner(hecho, h('p', {estilo: {padding: '8px 10px', background: 'var(--fondo-2, #f1fadf)', borderRadius: '6px'}},
-        '✓ Enviada a dirección (' + r.id + '): «' + titulo.value + '». Ellos la gestionan y la resuelven.'));
+        '✓ Enviada a dirección (' + r.id + '): «' + titulo.value + '». Ellos la gestionan y la resuelven; la puedes seguir en «Incidencias».'));
       titulo.value = ''; det.value = ''; urg.value = 'media';
     } catch (e) { avisoError(e); } finally { b.disabled = false; }
   }}, 'Enviar a dirección');
@@ -181,5 +189,5 @@ export async function vistaAvisarIncidencia({id, ir}) {
         campo('Urgencia', urg), h('div', {estilo: {gridColumn: 'span 2', minWidth: 0}}, campo('Cliente', cli))),
       campo('Detalle', det),
       h('div', b), hecho),
-    {subtitulo: 'Le llega a dirección (Rubén y Fernando), que la gestiona y la da por resuelta. Tú no verás el listado.'});
+    {subtitulo: 'Le llega a dirección (Rubén y Fernando), que la gestiona y la da por resuelta. Si la marcas «Alta» les llega un correo al momento. Puedes seguir las de tus clientes en «Incidencias».'});
 }
