@@ -21,6 +21,40 @@ const ESTADOS = {
   cancelado:    ['Cancelado', 'mal']
 };
 
+/* 03/12/2026: qué es cada documento (CITE, foto de tejado…). Lo pone el CRM al subirlo; si duda, nada.
+   Pulsando la etiqueta se corrige o se quita. */
+let tiposDocCache = null;
+async function tiposDoc() {
+  if (!tiposDocCache) { try { tiposDocCache = (await api.pedir('tiposDoc', {})).tipos || []; } catch (e) { tiposDocCache = []; } }
+  return tiposDocCache;
+}
+function etiquetaTipo(a, alCambiar, sobreFoto) {
+  const estilo = sobreFoto
+    ? {position: 'absolute', left: '5px', bottom: '5px', maxWidth: 'calc(100% - 10px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+       background: a.tipo_doc ? 'rgba(23,25,28,.78)' : 'rgba(23,25,28,.35)', color: a.tipo_doc ? '#b4fa1e' : '#fff', border: 0, borderRadius: '999px',
+       fontSize: '11px', padding: '2px 8px', cursor: 'pointer', opacity: 1, width: 'auto', height: 'auto', top: 'auto'}
+    : {background: a.tipo_doc ? '#f1fadf' : 'transparent', color: a.tipo_doc ? '#3d5c00' : 'var(--gris, #8a8f86)', border: '1px solid ' + (a.tipo_doc ? '#c9e98a' : 'var(--linea, #e3e6dc)'),
+       borderRadius: '999px', fontSize: '11.5px', padding: '1px 8px', cursor: 'pointer', whiteSpace: 'nowrap'};
+  const b = h('button.zw-tipodoc', {type: 'button', title: a.tipo_doc ? 'Tipo de documento (pulsa para cambiarlo)' : 'Sin identificar (pulsa para ponerlo)', estilo,
+    onclick: async e => {
+      e.stopPropagation();
+      const tipos = await tiposDoc();
+      const sel = h('select', {estilo: {fontSize: '12px', maxWidth: '220px'}},
+        h('option', {value: ''}, '— Sin identificar —'),
+        tipos.map(t => h('option', {value: t.id, selected: t.id === a.tipo_doc}, t.nombre)));
+      sel.addEventListener('change', async () => {
+        try {
+          const r = await api.pedir('guardarTipoArchivo', {id: a.id, tipo_doc: sel.value});
+          if (!r.ok) throw new Error(r.error || 'No se ha podido guardar.');
+          aviso('Tipo guardado.'); alCambiar && alCambiar();
+        } catch (err) { avisoError(err); }
+      });
+      sel.addEventListener('click', ev => ev.stopPropagation());
+      b.replaceWith(sel); sel.focus();
+    }}, a.tipo_doc ? (a.tipo_doc_nombre || a.tipo_doc) : '¿qué es?');
+  return b;
+}
+
 const LADO_MAXIMO = 1600;     // una foto de obra no necesita más
 const LADO_MINIATURA = 220;
 
@@ -215,6 +249,7 @@ export function panelProyecto(cliente) {
         lista.length
           ? h('ul.zw-docs', lista.map(doc => h('li',
               h('span', txt(doc.nombre)),
+              etiquetaTipo(doc, pinta),
               h('span.nota', fechaCorta(doc.subido)),
               h('button.btn.plano', {onclick: e => conEspera(e, () => abrirArchivo(doc))}, '⤓'),
               h('button.btn.plano', {onclick: e => quitar(e, doc)}, '×'))))
@@ -230,6 +265,7 @@ export function panelProyecto(cliente) {
       ? h('.zw-fotos', fotos.map(f => h('.zw-foto',
           f.miniatura ? h('img', {src: f.miniatura, alt: txt(f.nombre), loading: 'lazy'})
                       : h('.sinfoto', '🖼'),
+          etiquetaTipo(f, pinta, true),
           h('button.quitar', {title: 'Quitar', onclick: e => quitar(e, f)}, '×'),
           h('button.abrir', {title: 'Descargar',
             onclick: e => conEspera(e, () => abrirArchivo(f))}, '⤓'))))
@@ -238,6 +274,7 @@ export function panelProyecto(cliente) {
     const listaDocs = docs.length
       ? h('ul.zw-docs', docs.map(doc => h('li',
           h('span', txt(doc.nombre)),
+          etiquetaTipo(doc, pinta),
           h('span.nota', fechaCorta(doc.subido)),
           h('button.btn.plano', {onclick: e => conEspera(e, () => abrirArchivo(doc))}, '⤓'),
           h('button.btn.plano', {onclick: e => quitar(e, doc)}, '×'))))
@@ -351,9 +388,10 @@ export function panelProyecto(cliente) {
       deObra.length ? tarjeta('Obra · instaladores (' + deObra.length + ')', h('div',
         h('.zw-fotos', deObra.filter(a => a.miniatura).map(f => h('.zw-foto', {title: (NOMBRE_OBRA[f.clase] || '') + (f.notas ? ' · ' + f.notas : '')},
           h('img', {src: f.miniatura, alt: txt(f.notas || f.nombre), loading: 'lazy'}),
+          etiquetaTipo(f, pinta, true),
           h('button.abrir', {title: 'Descargar', onclick: e => conEspera(e, () => abrirArchivo(f))}, '⤓')))),
         h('ul.zw-docs', deObra.filter(a => !a.miniatura).map(doc => h('li',
-          h('span', NOMBRE_OBRA[doc.clase] + ' · ' + txt(doc.notas || doc.nombre)), h('span.nota', fechaCorta(doc.subido)),
+          h('span', NOMBRE_OBRA[doc.clase] + ' · ' + txt(doc.notas || doc.nombre)), etiquetaTipo(doc, pinta), h('span.nota', fechaCorta(doc.subido)),
           h('button.btn.plano', {onclick: e => conEspera(e, () => abrirArchivo(doc))}, '⤓')))),
         api.esDireccion() ? h('.acciones', {estilo: {marginTop: '10px'}}, h('a.btn', {href: '#subcontratas/obras'}, 'Ver en Obras de subcontratas')) : null),
         {subtitulo: 'Lo que suben las subcontratas (también en el Drive, carpeta del cliente › OBRA …)'}) : null,

@@ -165,9 +165,109 @@ function avisarProyectoEntregado_(array $proy, array $cli): void {
 }
 
 function sinDatos_(array $a): array {
+  $guardado = normal_($a['tipo_doc'] ?? '');
+  $tipo = isset(TIPOS_DOC[$guardado]) ? $guardado : ($guardado === 'ninguno' ? '' : tipoDocDetectado_($a));
   return ['id' => $a['id'] ?? '', 'cliente_id' => $a['cliente_id'] ?? '', 'clase' => $a['clase'] ?? '', 'nombre' => $a['nombre'] ?? '',
           'mime' => $a['mime'] ?? '', 'bytes' => $a['bytes'] ?? '', 'subido' => $a['subido'] ?? '', 'subido_por' => $a['subido_por'] ?? '',
-          'miniatura' => $a['miniatura'] ?? '', 'notas' => $a['notas'] ?? ''];
+          'miniatura' => $a['miniatura'] ?? '', 'notas' => $a['notas'] ?? '',
+          'tipo_doc' => $tipo, 'tipo_doc_nombre' => TIPOS_DOC[$tipo] ?? ''];
+}
+
+/* ---------- qué es cada documento (03/12/2026, Nando) ----------
+   «En la ficha de cliente me gustaría identificar qué documentos metemos de forma automática, si es un CITE, si es
+   foto de tejado… a medida que los subas los identifiques automáticamente; si tienes dudas de qué es, no pongas nada.»
+   - Al subir: el que sube (o el agente, que mira el contenido) puede mandar tipo_doc; si no, se deduce por la clase,
+     el nombre y las notas con reglas claras. Si nada encaja con seguridad, se queda vacío.
+   - «ninguno» guardado = alguien lo quitó a mano: no se vuelve a deducir. */
+const TIPOS_DOC = [
+  'cite' => 'CITE', 'cie' => 'CIE / boletín eléctrico', 'certificado_energetico' => 'Certificado energético',
+  'registro_autoconsumo' => 'Registro de autoconsumo', 'memoria_tecnica' => 'Memoria técnica', 'legalizacion' => 'Legalización',
+  'ficha_tecnica' => 'Ficha técnica', 'manual' => 'Manual', 'garantia' => 'Garantía', 'acta_puesta_marcha' => 'Puesta en marcha',
+  'proyecto' => 'Proyecto (PDF)', 'proyecto_firmado' => 'Aceptación firmada', 'contrato' => 'Contrato', 'financiacion' => 'Financiación',
+  'presupuesto_proveedor' => 'Presupuesto de proveedor', 'albaran' => 'Albarán', 'factura' => 'Factura',
+  'factura_luz' => 'Factura de luz', 'factura_gas' => 'Factura de gas / gasóleo', 'dni' => 'DNI / NIE', 'ibi' => 'Recibo IBI',
+  'catastro' => 'Catastro', 'cae' => 'CAE', 'wixer' => 'WIXER / compañía', 'plano' => 'Plano', 'distribucion_placas' => 'Distribución de placas',
+  'ubicacion' => 'Ubicación (mapa)', 'foto_fachada' => 'Foto de fachada', 'foto_tejado' => 'Foto de tejado', 'foto_cuadro' => 'Foto de cuadro eléctrico',
+  'foto_contador' => 'Foto de contador', 'foto_caldera' => 'Foto de caldera', 'foto_aerotermia' => 'Foto de aerotermia',
+  'foto_placas' => 'Foto de placas', 'foto_inversor' => 'Foto de inversor', 'foto_bateria' => 'Foto de batería',
+  'pegatina_equipo' => 'Pegatina / placa del equipo', 'foto_antes' => 'Foto antes de la obra', 'foto_obra' => 'Foto de obra',
+  'foto_danos' => 'Foto de daños',
+];
+
+function tipoDocDetectado_(array $a): string {
+  $clase = normal_($a['clase'] ?? '');
+  $porClase = ['factura_luz' => 'factura_luz', 'factura_gas' => 'factura_gas', 'dni' => 'dni', 'aceptacion' => 'proyecto_firmado',
+    'distribucion_placas' => 'distribucion_placas', 'proyecto' => 'proyecto', 'foto_antes' => 'foto_antes', 'obra_foto' => 'foto_obra',
+    'legalizacion' => 'legalizacion', 'manual' => 'manual', 'garantia' => 'garantia'];
+  $n = ' ' . preg_replace('/[^a-z0-9]+/', ' ', normal_(txt_($a['nombre'] ?? '') . ' ' . txt_($a['notas'] ?? ''))) . ' ';
+  $esImagen = strpos(normal_($a['mime'] ?? ''), 'image/') === 0 || in_array($clase, ['foto', 'obra_foto', 'foto_antes'], true);
+  $hay = fn($re) => preg_match('/' . $re . '/', $n) === 1;
+  /* Documentos: lo más concreto primero. */
+  if ($hay(' cite |certificado (de )?instalacion termica')) return 'cite';
+  if ($hay(' cie | boletin|certificado (de )?instalacion electrica')) return 'cie';
+  if ($hay('certificado energetico|certificacion energetica| cee |calificacion energetica|etiqueta energetica')) return 'certificado_energetico';
+  if ($hay('registro (de )?autoconsumo| radne | raipee ')) return 'registro_autoconsumo';
+  if ($hay('memoria tecnica')) return 'memoria_tecnica';
+  if ($hay('puesta en marcha')) return 'acta_puesta_marcha';
+  if ($hay('ficha tecnica|datasheet|hoja de datos')) return 'ficha_tecnica';
+  if ($hay(' albaran')) return 'albaran';
+  if ($hay(' cae | caes |certificado de ahorro')) return 'cae';
+  if ($hay(' wixer ')) return 'wixer';
+  if ($hay(' ibi ')) return 'ibi';
+  if ($hay('catastr')) return 'catastro';
+  if ($hay(' dni | nie ')) return 'dni';
+  if ($hay(' financiacion | finlight | caixabank consumer')) return 'financiacion';
+  if ($hay(' contrato ')) return 'contrato';
+  if ($hay(' factura ')) {
+    if ($hay(' luz |electric|iberdrola|endesa|naturgy|holaluz|octopus|totalenergies')) return 'factura_luz';
+    if ($hay(' gas | gasoil | gasoleo ')) return 'factura_gas';
+    return 'factura';
+  }
+  if ($hay('presupuesto') && $hay('polar|seissolar|seis solar|proveedor')) return 'presupuesto_proveedor';
+  if ($hay(' plano ')) return 'plano';
+  if ($hay('distribucion (de )?placas')) return 'distribucion_placas';
+  if (isset($porClase[$clase])) return $porClase[$clase];
+  /* Fotos: solo si el nombre o la nota lo dicen claro. */
+  if ($esImagen) {
+    if ($hay('screenshot \d+ \d+ maps|google maps| ubicacion ')) return 'ubicacion';
+    if ($hay('pegatina|placa de caracteristicas|numero de serie')) return 'pegatina_equipo';
+    if ($hay(' tejado | cubierta ')) return 'foto_tejado';
+    if ($hay(' fachada ')) return 'foto_fachada';
+    if ($hay(' cuadro ')) return 'foto_cuadro';
+    if ($hay(' contador ')) return 'foto_contador';
+    if ($hay(' caldera ')) return 'foto_caldera';
+    if ($hay(' inversor ')) return 'foto_inversor';
+    if ($hay(' bateria ')) return 'foto_bateria';
+    if ($hay(' aerotermia | bomba de calor | unidad exterior ')) return 'foto_aerotermia';
+    if ($hay(' placas | paneles | modulos ')) return 'foto_placas';
+    if ($hay(' danos | rotura | golpe ')) return 'foto_danos';
+  }
+  return '';
+}
+
+/** Lo que se guarda al subir: el tipo que manden (si es válido) o el deducido; vacío si hay dudas. */
+function tipoDocAlSubir_(array $p, array $fila): string {
+  $t = normal_($p['tipo_doc'] ?? '');
+  if (isset(TIPOS_DOC[$t])) return $t;
+  return tipoDocDetectado_($fila);
+}
+
+/** Corregir o quitar el tipo de un archivo (quien lo puede ver; vacío = «no sé qué es»). */
+function accGuardarTipoArchivo_(array $u, array $p): array {
+  $a = buscar1_('ARCHIVOS', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
+  if (!$a || !veArchivo_($u, $a)) return ['ok' => false, 'error' => 'No existe ese archivo.'];
+  $v = clienteVisible_($u, $a['cliente_id']);
+  if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
+  $t = normal_($p['tipo_doc'] ?? '');
+  if ($t !== '' && !isset(TIPOS_DOC[$t])) return ['ok' => false, 'error' => 'Ese tipo de documento no existe.'];
+  $r = actualizar_('ARCHIVOS', $a['id'], ['tipo_doc' => $t === '' ? 'ninguno' : $t]);
+  registrar_($u, 'tipo_archivo', 'ARCHIVOS', $a['id'], txt_($a['nombre']) . ' → ' . ($t === '' ? 'sin tipo' : TIPOS_DOC[$t]));
+  return ['ok' => true, 'archivo' => sinDatos_($r ?? array_merge($a, ['tipo_doc' => $t === '' ? 'ninguno' : $t]))];
+}
+
+/** La lista de tipos para el desplegable. */
+function accTiposDoc_(array $u, array $p): array {
+  return ['ok' => true, 'tipos' => array_map(fn($k) => ['id' => $k, 'nombre' => TIPOS_DOC[$k]], array_keys(TIPOS_DOC))];
 }
 
 /* ---------- acciones ---------- */
@@ -255,7 +355,8 @@ function accSubirArchivo_(array $u, array $p): array {
       'archivo_id' => $driveId, 'mime' => txt_($dr['mime'] ?? '') ?: 'application/octet-stream',
       'bytes' => (int)floor(strlen(txt_($dr['base64'] ?? '')) * 3 / 4),
       'miniatura' => trozo_($p['miniatura'] ?? '', 0, TOPE_MINIATURA),
-      'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? '')]);
+      'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? ''),
+      'tipo_doc' => tipoDocAlSubir_($p, ['clase' => $clase, 'nombre' => $nombre, 'notas' => txt_($p['notas'] ?? ''), 'mime' => txt_($dr['mime'] ?? '')])]);
     registrar_($u, 'subir_archivo', 'ARCHIVOS', $fila['id'], $v['cliente']['nombre'] . ' · ' . $nombre . ' (Drive)');
     return ['ok' => true, 'archivo' => sinDatos_($fila), 'proyecto' => revisarCola_($proy, $v['cliente'], $u)];
   }
@@ -279,7 +380,8 @@ function accSubirArchivo_(array $u, array $p): array {
     'cliente_id' => $v['cliente']['id'], 'proyecto_id' => $proy['id'], 'clase' => $clase, 'nombre' => $nombre,
     'archivo_id' => $archivo['id'] ?? '', 'mime' => $mime, 'bytes' => $archivo['bytes'] ?? 0,
     'miniatura' => trozo_($p['miniatura'] ?? '', 0, TOPE_MINIATURA),
-    'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? '')]);
+    'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? ''),
+    'tipo_doc' => tipoDocAlSubir_($p, ['clase' => $clase, 'nombre' => $nombre, 'notas' => txt_($p['notas'] ?? ''), 'mime' => $mime])]);
   registrar_($u, 'subir_archivo', 'ARCHIVOS', $fila['id'], $v['cliente']['nombre'] . ' · ' . $nombre);
 
   $proy = revisarCola_($proy, $v['cliente'], $u);

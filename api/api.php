@@ -39,7 +39,7 @@ function acciones_(): array {
     'cotizaciones' => 'accCotizaciones_',
     'fichaTecnica' => 'accFichaTecnica_',
     'guardarCotizacion' => 'accGuardarCotizacion_',
-    'subirArchivo' => 'accSubirArchivo_',
+    'subirArchivo' => 'accSubirArchivo_', 'guardarTipoArchivo' => 'accGuardarTipoArchivo_', 'tiposDoc' => 'accTiposDoc_',
     'descargarArchivo' => 'accDescargarArchivo_',
     'borrarArchivo' => 'accBorrarArchivo_',
     'entregarProyecto' => 'accEntregarProyecto_',
