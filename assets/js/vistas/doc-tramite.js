@@ -14,7 +14,8 @@ import {verArchivo} from './ficha-instalacion.js';
 const COLOR = {
   ok:    {fondo: '#EAF7D6', borde: '#5E8C00', texto: '#2F4A00', chip: '#5E8C00', chipTx: '#fff', et: '✓ ESTÁ'},
   falta: {fondo: '#FDECEA', borde: '#D92D20', texto: '#7A1A12', chip: '#D92D20', chipTx: '#fff', et: '✕ FALTA'},
-  luego: {fondo: '#F4F4F2', borde: '#D6D6D0', texto: '#6B6B66', chip: '#E3E3DE', chipTx: '#55554f', et: 'AÚN NO TOCA'}
+  luego: {fondo: '#F4F4F2', borde: '#D6D6D0', texto: '#6B6B66', chip: '#E3E3DE', chipTx: '#55554f', et: 'AÚN NO TOCA'},
+  no_aplica: {fondo: '#F4F4F2', borde: '#BDBDB6', texto: '#55554f', chip: '#4A4A46', chipTx: '#fff', et: '— NO HACE FALTA'}
 };
 
 function elegirYSubir(cliente_id, d, despues) {
@@ -39,7 +40,11 @@ function elegirYSubir(cliente_id, d, despues) {
 
 function casilla(c, d, puede, recargar) {
   const k = COLOR[d.estado];
-  const subir = (d.grupo === 'tramite' ? puede : true) && d.estado !== 'ok';
+  const subir = (d.grupo === 'tramite' ? puede : true) && d.estado !== 'ok' && d.estado !== 'no_aplica';
+  const botonNo = d.opcional && puede && d.estado !== 'ok' ? h('button.btn.mini', {class: 'doct-no', onclick: async () => {
+    try { await api.pedir('noHaceFaltaTramite', {cliente_id: c.id, que: d.clave, no_hace_falta: d.estado !== 'no_aplica'});
+      aviso(d.estado !== 'no_aplica' ? d.nombre + ': no hace falta' : d.nombre + ': vuelve a hacer falta'); recargar(); } catch (e) { avisoError(e); }
+  }}, d.estado === 'no_aplica' ? '↩ Sí hace falta' : '🚫 No hace falta') : null;
   return h('div', {class: 'doct-casilla', 'data-clave': d.clave, estilo: {background: k.fondo, border: '2px solid ' + k.borde, borderRadius: '12px',
     padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '0'}},
     h('div', {estilo: {display: 'flex', alignItems: 'center', gap: '8px'}},
@@ -49,10 +54,12 @@ function casilla(c, d, puede, recargar) {
       letterSpacing: '.06em', padding: '3px 9px', borderRadius: '999px'}}, k.et),
     h('div', {estilo: {fontSize: '12px', color: k.texto, opacity: '.85'}},
       d.estado === 'ok' ? 'Subido ' + fechaCorta(d.archivo.subido) + (d.archivo.por ? ' · ' + d.archivo.por : '')
+        : d.estado === 'no_aplica' ? 'Este cliente no lo necesita'
         : (d.estado === 'falta' ? 'Lo consigue: ' + d.responsable : 'Se pide ' + d.cuando)),
     h('div', {estilo: {display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: 'auto'}},
       d.estado === 'ok' ? h('button.btn.mini', {onclick: () => verArchivo(d.archivo)}, '👁 Ver') : null,
-      subir ? h('button.btn.mini' + (d.estado === 'falta' ? '.primario' : ''), {class: 'doct-subir', onclick: () => elegirYSubir(c.id, d, recargar)}, '⬆ Subir') : null));
+      subir ? h('button.btn.mini' + (d.estado === 'falta' ? '.primario' : ''), {class: 'doct-subir', onclick: () => elegirYSubir(c.id, d, recargar)}, '⬆ Subir') : null,
+      botonNo));
 }
 
 /** La tarjeta de la ficha de cliente. Sale solo cuando hay venta firmada. */
@@ -89,7 +96,7 @@ export function tarjetaDocumentacion(c) {
       r.puede_subir_tramite ? null : h('p.nota', {estilo: {margin: '8px 0 0'}}, '🔒 Estos documentos solo los sube dirección, o entran solos desde el correo o el WhatsApp.'),
       cli.length ? h('h4', {estilo: {margin: '18px 0 8px'}}, '🗂️ Del cliente · los consigue el comercial o el captador') : null,
       cli.length ? rejilla(cli) : null));
-    poner(caja, tarjeta('Documentación de trámites', cuerpo, {subtitulo: 'Verde: está · Rojo: falta · Gris: aún no toca'}));
+    poner(caja, tarjeta('Documentación de trámites', cuerpo, {subtitulo: 'Verde: está · Rojo: falta · Gris: aún no toca o no hace falta'}));
   }
   poner(caja, tarjeta('Documentación de trámites', cuerpo));
   cargar();

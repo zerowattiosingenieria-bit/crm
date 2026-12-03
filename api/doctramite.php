@@ -32,8 +32,18 @@ const DOCS_TRAMITE = [
   'cite'         => ['cite', 'CITE (instalación térmica)', 'aero', 'instalada', 1, 'tramite', '🔥'],
   'puesta'       => ['acta_puesta_marcha', 'Acta de puesta en marcha', 'aero', 'instalada', 1, 'tramite', '🔧'],
   'cae'          => ['cae', 'CAE (certificado de ahorro)', 'aero', 'instalada', 1, 'tramite', '♻️'],
+  'wixer'        => ['wixer', 'Cambio de compañía (WIXER)', 'fv', 'instalada', 1, 'tramite', '🔌'],
   'cee_despues'  => ['certificado_energetico', 'Certificado energético (después)', 'ambos', 'instalada', 2, 'tramite', '📈'],
 ];
+/* 03/12/2026 (Nando): «hay veces que no hay que hacer lo de WIXER o los CAEs: un botón para decir que ese cliente no hace falta». */
+const DOCT_OPCIONALES = ['cae' => 'CAE', 'wixer' => 'WIXER'];
+function noHaceFalta_(string $que, $clienteId): bool { return normal_(prop_('NOHACE_' . strtoupper($que) . '_' . txt_($clienteId)) ?? '') === 'si'; }
+/** El expediente de CAE o WIXER ya terminado cuenta como hecho aunque no haya archivo. */
+function tramiteHecho_(string $que, $clienteId): bool {
+  $fin = $que === 'cae' ? ['cobrado', 'presentado'] : ['pte_facturar', 'finalizado'];
+  foreach (leer_('TRAMITES') as $t) if (mismo_($t['cliente_id'], $clienteId) && normal_($t['tipo']) === $que && in_array(normal_($t['estado']), $fin, true)) return true;
+  return false;
+}
 const DOCT_FASE = ['firmada' => 1, 'financiacion' => 1, 'tramite' => 1, 'material' => 1, 'instalacion' => 1,
                    'instalada' => 2, 'legalizada' => 2, 'cerrada' => 2];
 
@@ -88,11 +98,15 @@ function docsTramiteDe_(array $cli, ?array $usuariosPorId = null): array {
     $archivo = $lista[$min - 1] ?? null;
     $toca = $fase >= DOCT_FASE[$desde];
     $estado = $archivo ? 'ok' : ($toca ? 'falta' : 'luego');
+    if (isset(DOCT_OPCIONALES[$k])) {
+      if (noHaceFalta_($k, $cli['id'])) $estado = 'no_aplica';
+      elseif (!$archivo && tramiteHecho_($k, $cli['id'])) $estado = 'ok';
+    }
     if ($estado === 'falta') { $faltan++; $nombresFaltan[] = $nombre; }
     $docs[] = ['clave' => $k, 'tipo_doc' => $tipo, 'nombre' => $nombre, 'icono' => $ico, 'grupo' => $grupo,
                'estado' => $estado, 'archivo' => $archivo,
                'cuando' => $desde === 'firmada' ? 'desde la firma' : 'al terminar la instalación',
-               'responsable' => $grupo === 'tramite' ? 'Rubén' : 'Comercial / captador'];
+               'responsable' => $grupo === 'tramite' ? 'Rubén' : 'Comercial / captador', 'opcional' => isset(DOCT_OPCIONALES[$k])];
   }
   return ['aplica' => true, 'docs' => $docs, 'faltan' => $faltan, 'nombres_faltan' => $nombresFaltan,
           'fv' => $fv, 'aero' => $aero, 'fase' => $fase === 2 ? 'instalada' : 'firmada'];
@@ -129,4 +143,17 @@ function accDocsTramitePendientes_(array $u, array $p): array {
   }
   usort($filas, fn($a, $b) => (count($b['faltan_tramite']) <=> count($a['faltan_tramite'])) ?: strcmp($a['cliente'], $b['cliente']));
   return ['ok' => true, 'clientes' => $filas, 'total' => $total];
+}
+
+/** Botón «No hace falta» (o deshacerlo) para el CAE o el WIXER de un cliente. Solo dirección. */
+function accNoHaceFaltaTramite_(array $u, array $p): array {
+  if ((permisos_($u)['alcance'] ?? '') !== 'todo') return ['ok' => false, 'error' => 'Esto lo decide dirección.'];
+  $v = clienteVisible_($u, $p['cliente_id'] ?? '');
+  if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
+  $que = normal_($p['que'] ?? '');
+  if (!isset(DOCT_OPCIONALES[$que])) return ['ok' => false, 'error' => 'Solo vale para CAE o WIXER.'];
+  $no = !empty($p['no_hace_falta']);
+  setProp_('NOHACE_' . strtoupper($que) . '_' . $v['cliente']['id'], $no ? 'si' : '');
+  registrar_($u, 'no_hace_falta_' . $que, 'CLIENTES', $v['cliente']['id'], txt_($v['cliente']['nombre']) . ' · ' . DOCT_OPCIONALES[$que] . ($no ? ': no hace falta' : ': sí hace falta'));
+  return ['ok' => true] + docsTramiteDe_($v['cliente']);
 }
