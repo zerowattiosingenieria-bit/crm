@@ -51,9 +51,9 @@ function veIncidencia_(array $u, array $inc, array $clientes): bool {
   return $cli ? veCliente_($u, $cli) : false;
 }
 
-/** Dirección y captadores pueden darlas por resueltas (con el motivo). */
+/** Dirección, captadores y comerciales pueden darlas por resueltas (con el motivo). 03/12/2026 (Nando). */
 function puedeResolverInc_(array $u): bool {
-  return esDireccionInc_($u) || (permisos_($u)['alcance'] ?? '') === 'captador';
+  return esDireccionInc_($u) || in_array(permisos_($u)['alcance'] ?? '', ['captador', 'comercial'], true);
 }
 
 const CORREOS_URGENTES_INC = ['rubenleon@zerowattios.com', 'fernandogarcia@zerowattios.com'];
@@ -259,10 +259,10 @@ function guardarIncidenciaInterna_(array $u, array $p): array {
   $dir = esDireccionInc_($u);
   $d = is_array($p['incidencia'] ?? null) ? $p['incidencia'] : [];
   /* Captadores y comerciales: sin responsable ni reabrir. 03/12/2026 (Nando): «los captadores las
-     pueden dar por resueltas metiendo el motivo»; los comerciales solo apuntan. */
+     pueden dar por resueltas metiendo el motivo» y «los comerciales también». */
   if (!$dir) {
     unset($d['responsable_id']);
-    if (array_key_exists('estado', $d) && normal_($d['estado']) === 'resuelta' && !puedeResolverInc_($u)) return ['ok' => false, 'error' => 'Darla por resuelta es cosa de dirección o del captador. Apunta la actualización.'];
+    if (array_key_exists('estado', $d) && normal_($d['estado']) === 'resuelta' && !puedeResolverInc_($u)) return ['ok' => false, 'error' => 'No puedes darla por resuelta. Apunta la actualización.'];
     if (!puedeResolverInc_($u)) unset($d['solucion']);
   }
   $todas = leer_('INCIDENCIAS');
