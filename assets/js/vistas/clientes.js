@@ -1,6 +1,7 @@
 /* vistas/clientes.js — listado de clientes y ficha completa. */
 
 import {tarjetaInstalacion, panelDineroCliente} from './ficha-instalacion.js';
+import {tarjetaDocumentacion} from './doc-tramite.js';
 import {veVisor} from './visor3d.js';
 import {veCotizador} from './cotizador.js';
 import {h, poner, txt, num, eur, eur2, miles, pct, fechaCorta, fechaLarga, haceDias,
@@ -790,6 +791,7 @@ function panelResumen(c, ops, seg, refrescar, {acc, abrir, ir}) {
         api.puede('editarTodo') ? h('button.btn.mini', {onclick: () => ventanaRepetidos({ir, refrescar})}, 'Fusionar') : null,
         api.puede('editarTodo') ? null : h('span.nota', 'Avisa a dirección para que las fusione.'))) : null,
     tarjetaInstalacion(c, ops, {abrir}),
+    tarjetaDocumentacion(c),
     falta.length ? tarjeta('Falta por meter (' + falta.length + ')', h('.acciones',
       falta.map(([et, fn]) => h('button.btn.mini', {onclick: fn}, '+ ' + et))),
       {subtitulo: 'Pulsa y se abre justo donde va. Con esto la propuesta sale sin pedir nada más.'}) : null,

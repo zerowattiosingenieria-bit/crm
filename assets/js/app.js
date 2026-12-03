@@ -11,6 +11,7 @@ import {vistaOperaciones} from './vistas/operaciones.js';
 import {vistaCaptaciones} from './vistas/captaciones.js';
 import {vistaEstadisticas} from './vistas/estadisticas.js';
 import {vistaIncidencias, vistaAvisarIncidencia} from './vistas/incidencias.js';
+import {vistaDocFaltan} from './vistas/doc-tramite.js';
 import {vistaKO} from './vistas/ko.js';
 import {vistaEnfriados} from './vistas/enfriados.js';
 import {vistaReagendar} from './vistas/reagendar.js';
@@ -75,6 +76,7 @@ const VISTAS = {
   captaciones:  {titulo: 'Captaciones',        pinta: vistaCaptaciones},
   estadisticas: {titulo: 'Estadísticas',       pinta: vistaEstadisticas},
   incidencias:  {titulo: 'Incidencias',        pinta: vistaIncidencias},
+  docfaltan:    {titulo: 'Documentos que faltan', pinta: vistaDocFaltan, permiso: 'direccion'},
   tramites:     {titulo: 'CAEs y WIXER',       pinta: vistaTramites,      permiso: 'tramites'},
   seguimiento:  {titulo: 'Seguimiento de operaciones', pinta: vistaSeguimiento, permiso: 'direccion'},
   subcontratas: {titulo: 'Obras de subcontratas', pinta: vistaSubcontratas, permiso: 'direccion'},
@@ -209,6 +211,7 @@ function menuDe(rol) {
     {id: 'subcontratas', et: 'Obras de subcontratas', ico: '⚒'},
     {id: 'controlsub', et: 'Control de subcontratas', ico: '🎛'},
     {id: 'tramites', et: 'CAEs y WIXER', ico: '♻'},
+    {id: 'docfaltan', et: 'Documentos que faltan', ico: '📑'},
     {grupo: 'Dinero'},
     {id: 'dinero', et: 'Dinero', ico: '€'},
     {id: 'vistagestoria', et: 'Lo que ve la gestoría', ico: '📒'},
@@ -244,7 +247,7 @@ const K_MENU = 'zw.crm.menuSimple';
 const MENU_CORTO = {
   captador: ['inicio', 'agenda', 'fichas', 'captaciones', 'clientes', 'operaciones', 'calinstalaciones', 'calfechas', 'parte', 'tramites', 'incidencias', 'avisar', 'perfil'],
   comercial: ['inicio', 'agenda', 'visitas', 'sinenviar', 'controlsub', 'vistagestoria', 'clientes', 'visor', 'cotizador', 'operaciones', 'calinstalaciones', 'calfechas', 'parte', 'incidencias', 'avisar', 'perfil'],
-  otro: ['inicio', 'tablero', 'incidencias', 'agenda', 'visitas', 'sinenviar', 'clientes', 'operaciones', 'calinstalaciones', 'calfechas', 'gantt', 'seguimiento', 'subcontratas', 'controlsub', 'tramites', 'captaciones', 'fichas', 'estadisticas', 'dinero', 'vistagestoria', 'perfil']
+  otro: ['inicio', 'tablero', 'incidencias', 'agenda', 'visitas', 'sinenviar', 'clientes', 'operaciones', 'calinstalaciones', 'calfechas', 'gantt', 'seguimiento', 'subcontratas', 'controlsub', 'tramites', 'docfaltan', 'captaciones', 'fichas', 'estadisticas', 'dinero', 'vistagestoria', 'perfil']
 };
 const menuCorto = () => { try { return localStorage.getItem(K_MENU) === '1'; } catch (e) { return false; } };
 

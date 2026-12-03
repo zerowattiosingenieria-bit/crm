@@ -40,6 +40,7 @@ function acciones_(): array {
     'fichaTecnica' => 'accFichaTecnica_',
     'guardarCotizacion' => 'accGuardarCotizacion_',
     'subirArchivo' => 'accSubirArchivo_', 'guardarTipoArchivo' => 'accGuardarTipoArchivo_', 'tiposDoc' => 'accTiposDoc_',
+    'docsTramite' => 'accDocsTramite_', 'docsTramitePendientes' => 'accDocsTramitePendientes_',
     'descargarArchivo' => 'accDescargarArchivo_',
     'borrarArchivo' => 'accBorrarArchivo_',
     'entregarProyecto' => 'accEntregarProyecto_',

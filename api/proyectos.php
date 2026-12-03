@@ -246,10 +246,17 @@ function tipoDocDetectado_(array $a): string {
 }
 
 /** Lo que se guarda al subir: el tipo que manden (si es válido) o el deducido; vacío si hay dudas. */
-function tipoDocAlSubir_(array $p, array $fila): string {
+function tipoDocAlSubir_(array $p, array $fila, ?array $u = null): string {
   $t = normal_($p['tipo_doc'] ?? '');
-  if (isset(TIPOS_DOC[$t])) return $t;
-  return tipoDocDetectado_($fila);
+  $restringido = function_exists('tiposDocRestringidos_') && $u && !puedeDocTramite_($u);
+  if (isset(TIPOS_DOC[$t])) {
+    if ($restringido && isset(tiposDocRestringidos_()[$t])) throw new Exception('Los documentos de trámites (CIE, CITE, registro, certificados…) solo los sube dirección.');
+    return $t;
+  }
+  $d = tipoDocDetectado_($fila);
+  /* Si no es dirección y parece un CIE/CITE…, se guarda sin tipo: así no cuenta como entregado. */
+  if ($restringido && isset(tiposDocRestringidos_()[$d])) return 'ninguno';
+  return $d;
 }
 
 /** Corregir o quitar el tipo de un archivo (quien lo puede ver; vacío = «no sé qué es»). */
@@ -260,6 +267,11 @@ function accGuardarTipoArchivo_(array $u, array $p): array {
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $t = normal_($p['tipo_doc'] ?? '');
   if ($t !== '' && !isset(TIPOS_DOC[$t])) return ['ok' => false, 'error' => 'Ese tipo de documento no existe.'];
+  /* 03/12/2026: CIE, CITE, registro… solo los marca dirección (doctramite.php). */
+  $antes = sinDatos_($a)['tipo_doc'];
+  if (function_exists('tiposDocRestringidos_') && !puedeDocTramite_($u) && (isset(tiposDocRestringidos_()[$t]) || isset(tiposDocRestringidos_()[$antes]))) {
+    return ['ok' => false, 'error' => 'Los documentos de trámites (CIE, CITE, registro, certificados…) solo los gestiona dirección.'];
+  }
   $r = actualizar_('ARCHIVOS', $a['id'], ['tipo_doc' => $t === '' ? 'ninguno' : $t]);
   registrar_($u, 'tipo_archivo', 'ARCHIVOS', $a['id'], txt_($a['nombre']) . ' → ' . ($t === '' ? 'sin tipo' : TIPOS_DOC[$t]));
   return ['ok' => true, 'archivo' => sinDatos_($r ?? array_merge($a, ['tipo_doc' => $t === '' ? 'ninguno' : $t]))];
@@ -339,6 +351,9 @@ function accGuardarProyecto_(array $u, array $p): array {
 function accSubirArchivo_(array $u, array $p): array {
   $v = clienteVisible_($u, $p['cliente_id'] ?? '');
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
+  if (function_exists('tiposDocRestringidos_') && !puedeDocTramite_($u) && isset(tiposDocRestringidos_()[normal_($p['tipo_doc'] ?? '')])) {
+    return ['ok' => false, 'error' => 'Los documentos de trámites (CIE, CITE, registro, certificados…) solo los sube dirección.'];
+  }
   $datos = txt_($p['datos'] ?? '');
   /* 01/12/2026: la dirección puede enlazar un archivo que ya está en el Drive de la empresa (p.drive_id), sin volver a subirlo. */
   $driveId = txt_($p['drive_id'] ?? '');
@@ -356,7 +371,7 @@ function accSubirArchivo_(array $u, array $p): array {
       'bytes' => (int)floor(strlen(txt_($dr['base64'] ?? '')) * 3 / 4),
       'miniatura' => trozo_($p['miniatura'] ?? '', 0, TOPE_MINIATURA),
       'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? ''),
-      'tipo_doc' => tipoDocAlSubir_($p, ['clase' => $clase, 'nombre' => $nombre, 'notas' => txt_($p['notas'] ?? ''), 'mime' => txt_($dr['mime'] ?? '')])]);
+      'tipo_doc' => tipoDocAlSubir_($p, ['clase' => $clase, 'nombre' => $nombre, 'notas' => txt_($p['notas'] ?? ''), 'mime' => txt_($dr['mime'] ?? '')], $u)]);
     registrar_($u, 'subir_archivo', 'ARCHIVOS', $fila['id'], $v['cliente']['nombre'] . ' · ' . $nombre . ' (Drive)');
     return ['ok' => true, 'archivo' => sinDatos_($fila), 'proyecto' => revisarCola_($proy, $v['cliente'], $u)];
   }
@@ -381,7 +396,7 @@ function accSubirArchivo_(array $u, array $p): array {
     'archivo_id' => $archivo['id'] ?? '', 'mime' => $mime, 'bytes' => $archivo['bytes'] ?? 0,
     'miniatura' => trozo_($p['miniatura'] ?? '', 0, TOPE_MINIATURA),
     'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? ''),
-    'tipo_doc' => tipoDocAlSubir_($p, ['clase' => $clase, 'nombre' => $nombre, 'notas' => txt_($p['notas'] ?? ''), 'mime' => $mime])]);
+    'tipo_doc' => tipoDocAlSubir_($p, ['clase' => $clase, 'nombre' => $nombre, 'notas' => txt_($p['notas'] ?? ''), 'mime' => $mime], $u)]);
   registrar_($u, 'subir_archivo', 'ARCHIVOS', $fila['id'], $v['cliente']['nombre'] . ' · ' . $nombre);
 
   $proy = revisarCola_($proy, $v['cliente'], $u);

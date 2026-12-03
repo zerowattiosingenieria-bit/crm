@@ -1,0 +1,132 @@
+<?php
+/**
+ * doctramite.php — Documentación de trámites de cada cliente (03/12/2026, Nando).
+ *
+ * «Si falta el CIE, CITE o cualquier otro documento que necesitemos de forma normal, indícalo
+ *  como que falta en el CRM. Se encarga de esto Rubén. Tiene que haber un apartado en la ficha
+ *  de cliente para cada uno de estos trámites y que Rubén pueda subir el archivo. También le
+ *  tiene que indicar de forma muy clara lo que falta. Esto solo lo puede subir dirección o bien
+ *  meterse solo desde el correo o el WhatsApp.»
+ *
+ * - La lista sale de lo que lleva la venta (FV, aerotermia o las dos) y de la fase: lo de la firma
+ *   se pide en cuanto se firma; lo legal (CIE, CITE, registro…), en cuanto está instalada.
+ * - Un documento «está» si hay un archivo de ese tipo (tipo_doc, ver proyectos.php) en el cliente.
+ * - Los de trámite solo cuentan si los ha subido o marcado dirección (alcance «todo»: Rubén, Nando,
+ *   superadmin) o el agente que guarda lo que llega por correo y WhatsApp. Nadie más puede subirlos
+ *   ni marcarlos (proyectos.php lo bloquea).
+ * - Los del cliente (DNI, aceptación, IBI, financiación) los sube quien lleva al cliente.
+ */
+
+require_once __DIR__ . '/base.php';
+
+/* clave => [tipo_doc, nombre, para (ambos|fv|aero|financiado), desde (firmada|instalada), mínimo, grupo, icono] */
+const DOCS_TRAMITE = [
+  'dni'          => ['dni', 'DNI / NIE del titular', 'ambos', 'firmada', 1, 'cliente', '🪪'],
+  'aceptacion'   => ['proyecto_firmado', 'Proyecto firmado (aceptación)', 'ambos', 'firmada', 1, 'cliente', '✍️'],
+  'ibi'          => ['ibi', 'Recibo del IBI', 'ambos', 'firmada', 1, 'cliente', '🏠'],
+  'financiacion' => ['financiacion', 'Contrato de financiación', 'financiado', 'firmada', 1, 'cliente', '🏦'],
+  'cee_antes'    => ['certificado_energetico', 'Certificado energético (antes)', 'ambos', 'firmada', 1, 'tramite', '📊'],
+  'cie'          => ['cie', 'CIE / boletín eléctrico', 'fv', 'instalada', 1, 'tramite', '⚡'],
+  'memoria'      => ['memoria_tecnica', 'Memoria técnica', 'fv', 'instalada', 1, 'tramite', '📐'],
+  'registro'     => ['registro_autoconsumo', 'Registro de autoconsumo', 'fv', 'instalada', 1, 'tramite', '🗂️'],
+  'cite'         => ['cite', 'CITE (instalación térmica)', 'aero', 'instalada', 1, 'tramite', '🔥'],
+  'puesta'       => ['acta_puesta_marcha', 'Acta de puesta en marcha', 'aero', 'instalada', 1, 'tramite', '🔧'],
+  'cae'          => ['cae', 'CAE (certificado de ahorro)', 'aero', 'instalada', 1, 'tramite', '♻️'],
+  'cee_despues'  => ['certificado_energetico', 'Certificado energético (después)', 'ambos', 'instalada', 2, 'tramite', '📈'],
+];
+const DOCT_FASE = ['firmada' => 1, 'financiacion' => 1, 'tramite' => 1, 'material' => 1, 'instalacion' => 1,
+                   'instalada' => 2, 'legalizada' => 2, 'cerrada' => 2];
+
+/** Tipos de documento que solo sube o marca dirección (o el agente de correo/WhatsApp). */
+function tiposDocRestringidos_(): array {
+  $t = [];
+  foreach (DOCS_TRAMITE as $d) if ($d[5] === 'tramite') $t[$d[0]] = true;
+  return $t;
+}
+function puedeDocTramite_(array $u): bool {
+  return (permisos_($u)['alcance'] ?? '') === 'todo' || normal_($u['rol'] ?? '') === 'agente';
+}
+
+/** Lo que pide la ley y la empresa para este cliente, con lo que hay y lo que falta. */
+function docsTramiteDe_(array $cli, ?array $usuariosPorId = null): array {
+  $ops = array_values(array_filter(filtrar_('OPERACIONES', fn($o) => mismo_($o['cliente_id'], $cli['id'])),
+    fn($o) => isset(DOCT_FASE[normal_($o['estado'] ?? '')])));
+  if (!$ops) return ['aplica' => false, 'docs' => [], 'faltan' => 0];
+  $fv = $aero = $financiado = false; $fase = 0;
+  foreach ($ops as $o) {
+    $tipo = normal_($o['tipo'] ?? '');
+    if (str_contains($tipo, 'fv') || num_($o['importe_fv'] ?? 0) > 0 || num_($o['paneles_num'] ?? 0) > 0) $fv = true;
+    if (str_contains($tipo, 'aero') || num_($o['importe_aero'] ?? 0) > 0 || num_($o['aero_kw'] ?? 0) > 0) $aero = true;
+    if (normal_($o['forma_pago'] ?? '') === 'financiado') $financiado = true;
+    $fase = max($fase, DOCT_FASE[normal_($o['estado'])]);
+  }
+  if ($usuariosPorId === null) $usuariosPorId = indexar_(leer_('USUARIOS'));
+  $restr = tiposDocRestringidos_();
+  /* Archivos del cliente que valen, por tipo (los más antiguos primero: el 1.º certificado es el «antes»). */
+  $porTipo = [];
+  $archivos = archivosDe_($cli['id']);
+  usort($archivos, fn($a, $b) => strcmp(txt_($a['subido']), txt_($b['subido'])));
+  foreach ($archivos as $a) {
+    $guardado = normal_($a['tipo_doc'] ?? '');
+    $tipo = isset(TIPOS_DOC[$guardado]) ? $guardado : ($guardado === 'ninguno' ? '' : tipoDocDetectado_($a));
+    if ($tipo === '') continue;
+    if (isset($restr[$tipo]) && $guardado !== $tipo) {
+      /* deducido por el nombre: solo vale si lo subió dirección o el agente */
+      $quien = $usuariosPorId[txt_($a['subido_por'])] ?? null;
+      if (!$quien || !puedeDocTramite_($quien)) continue;
+    }
+    $quien = $usuariosPorId[txt_($a['subido_por'])] ?? null;
+    $porTipo[$tipo][] = ['id' => $a['id'], 'nombre' => txt_($a['nombre']), 'subido' => txt_($a['subido']),
+                         'mime' => txt_($a['mime']), 'por' => $quien ? txt_($quien['nombre']) : ''];
+  }
+  $docs = []; $faltan = 0; $nombresFaltan = [];
+  foreach (DOCS_TRAMITE as $k => [$tipo, $nombre, $para, $desde, $min, $grupo, $ico]) {
+    if ($para === 'fv' && !$fv) continue;
+    if ($para === 'aero' && !$aero) continue;
+    if ($para === 'financiado' && !$financiado) continue;
+    $lista = $porTipo[$tipo] ?? [];
+    $archivo = $lista[$min - 1] ?? null;
+    $toca = $fase >= DOCT_FASE[$desde];
+    $estado = $archivo ? 'ok' : ($toca ? 'falta' : 'luego');
+    if ($estado === 'falta') { $faltan++; $nombresFaltan[] = $nombre; }
+    $docs[] = ['clave' => $k, 'tipo_doc' => $tipo, 'nombre' => $nombre, 'icono' => $ico, 'grupo' => $grupo,
+               'estado' => $estado, 'archivo' => $archivo,
+               'cuando' => $desde === 'firmada' ? 'desde la firma' : 'al terminar la instalación',
+               'responsable' => $grupo === 'tramite' ? 'Rubén' : 'Comercial / captador'];
+  }
+  return ['aplica' => true, 'docs' => $docs, 'faltan' => $faltan, 'nombres_faltan' => $nombresFaltan,
+          'fv' => $fv, 'aero' => $aero, 'fase' => $fase === 2 ? 'instalada' : 'firmada'];
+}
+
+/** La ficha de un cliente. */
+function accDocsTramite_(array $u, array $p): array {
+  $v = clienteVisible_($u, $p['cliente_id'] ?? '');
+  if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
+  return ['ok' => true, 'puede_subir_tramite' => puedeDocTramite_($u)] + docsTramiteDe_($v['cliente']);
+}
+
+/** Para Rubén: todos los clientes con algo pendiente, los que más faltan arriba. */
+function accDocsTramitePendientes_(array $u, array $p): array {
+  if (!puedeDocTramite_($u)) return ['ok' => false, 'error' => 'Esto lo lleva dirección.'];
+  $usuarios = indexar_(leer_('USUARIOS'));
+  $conVenta = [];
+  foreach (leer_('OPERACIONES') as $o) if (isset(DOCT_FASE[normal_($o['estado'] ?? '')])) $conVenta[txt_($o['cliente_id'])] = true;
+  $filas = []; $total = 0;
+  foreach (leer_('CLIENTES') as $c) {
+    if (!isset($conVenta[txt_($c['id'])])) continue;
+    $r = docsTramiteDe_($c, $usuarios);
+    if (!$r['aplica']) continue;
+    $faltanTram = array_values(array_filter($r['docs'], fn($d) => $d['estado'] === 'falta' && $d['grupo'] === 'tramite'));
+    $faltanCli = array_values(array_filter($r['docs'], fn($d) => $d['estado'] === 'falta' && $d['grupo'] === 'cliente'));
+    $hay = count(array_filter($r['docs'], fn($d) => $d['estado'] === 'ok'));
+    if (!$faltanTram && !$faltanCli) continue;
+    $total += count($faltanTram) + count($faltanCli);
+    $filas[] = ['cliente_id' => $c['id'], 'cliente' => txt_($c['nombre']),
+                'direccion' => trim(txt_($c['direccion']) . (txt_($c['municipio']) !== '' ? ', ' . txt_($c['municipio']) : '')),
+                'fase' => $r['fase'], 'fv' => $r['fv'], 'aero' => $r['aero'], 'hay' => $hay, 'de' => count($r['docs']),
+                'faltan_tramite' => array_map(fn($d) => ['clave' => $d['clave'], 'nombre' => $d['nombre'], 'icono' => $d['icono']], $faltanTram),
+                'faltan_cliente' => array_map(fn($d) => ['clave' => $d['clave'], 'nombre' => $d['nombre'], 'icono' => $d['icono']], $faltanCli)];
+  }
+  usort($filas, fn($a, $b) => (count($b['faltan_tramite']) <=> count($a['faltan_tramite'])) ?: strcmp($a['cliente'], $b['cliente']));
+  return ['ok' => true, 'clientes' => $filas, 'total' => $total];
+}
