@@ -32,8 +32,8 @@ const DOCS_TRAMITE = [
   'cite'         => ['cite', 'CITE (instalación térmica)', 'aero', 'instalada', 1, 'tramite', '🔥'],
   'puesta'       => ['acta_puesta_marcha', 'Acta de puesta en marcha', 'aero', 'instalada', 1, 'tramite', '🔧'],
   /* 03/12/2026 (Nando): «los CAE son dos documentos». */
-  'cae'          => ['cae', 'CAE · documento 1 de 2', 'aero', 'instalada', 1, 'tramite', '♻️'],
-  'cae2'         => ['cae', 'CAE · documento 2 de 2', 'aero', 'instalada', 2, 'tramite', '♻️'],
+  'cae'          => ['cae', 'CAE · convenio de cesión de ahorros', 'aero', 'instalada', 1, 'tramite', '♻️'],
+  'cae2'         => ['cae', 'CAE · certificado de ahorro', 'aero', 'instalada', 2, 'tramite', '♻️'],
   'wixer'        => ['wixer', 'Cambio de compañía (WIXER)', 'fv', 'instalada', 1, 'tramite', '🔌'],
   'cee_despues'  => ['certificado_energetico', 'Certificado energético (después)', 'ambos', 'instalada', 2, 'tramite', '📈'],
 ];
