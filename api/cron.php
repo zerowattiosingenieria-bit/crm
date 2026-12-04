@@ -36,6 +36,8 @@ function tareasCron_(): array {
     /* 03/12/2026 (Nando): tres correos al día con las incidencias por orden de urgencia */
     ['incid_0800',      [1, 2, 3, 4, 5, 6, 7], '08:00', fn() => resumenIncidencias_('08:00')],
     ['incid_1430',      [1, 2, 3, 4, 5, 6, 7], '14:30', fn() => resumenIncidencias_('14:30')],
+    /* 04/12/2026 (Nando): cumpleaños de clientes 3 días antes, solo a Rubén */
+    ['cumple_0910',     [1, 2, 3, 4, 5, 6, 7], '09:10', fn() => avisoCumpleanos_()],
     ['incid_1830',      [1, 2, 3, 4, 5, 6, 7], '18:30', fn() => resumenIncidencias_('18:30')],
   ];
 }

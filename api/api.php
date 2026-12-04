@@ -162,7 +162,7 @@ function acciones_(): array {
     /* Un cliente, una ficha (22_Ficha.gs → ficha.php) */
     'duplicados' => 'accDuplicados_',
     'fusionarClientes' => 'accFusionarClientes_',
-    'recordarCRM' => 'accRecordarCRM_', 'recordatorios' => 'accRecordatorios_',
+    'recordarCRM' => 'accRecordarCRM_', 'recordatorios' => 'accRecordatorios_', 'cumpleanos' => 'accCumpleanos_',
     /* Reagendar y cancelar citas, estadísticas e histórico del lead (estadisticas.php, historial.php) */
     'reagendarCita' => 'accReagendarCita_', 'cancelarCita' => 'accCancelarCita_', 'estadisticas' => 'accEstadisticas_',
     'historialCambios' => 'accHistorialCambios_', 'coordenadasZona' => 'accCoordenadasZona_',
