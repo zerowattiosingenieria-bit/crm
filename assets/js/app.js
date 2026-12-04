@@ -332,7 +332,8 @@ function quitaExportar(raiz) {
   if (document.documentElement.dataset.sinExportar !== '1') return;
   raiz.querySelectorAll('button, a.btn').forEach(b => {
     const t = (b.textContent || '').trim();
-    if (BOTON_EXPORTAR.test(t) && !/^ver pdf$/i.test(t)) b.remove();
+    /* data-permitido: descargas propias que sí pueden hacer (su nómina, 04/12/2026). */
+    if (BOTON_EXPORTAR.test(t) && !/^ver pdf$/i.test(t) && b.dataset.permitido !== '1') b.remove();
   });
 }
 let vigilaExportar = null;

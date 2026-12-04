@@ -63,7 +63,7 @@ function pinta(d, est, puedeOtras, recargar, ir) {
     {clave: 'periodo', et: 'Mes', pinta: n => h('b', mesLargoCompleto(n.periodo))},
     {clave: 'acciones', et: '', noOrden: true, pinta: n => h('.acciones',
       txt(n.archivo_id)
-        ? h('button.btn.mini.lima', {onclick: e => descargar(n, e.target)}, '⤓ Descargar PDF')
+        ? h('button.btn.mini.lima', {onclick: e => descargar(n, e.target), datos: {permitido: '1'}}, '⤓ Descargar PDF')
         : h('span.nota', 'sin PDF'),
       puedeOtras ? h('button.btn.mini', {onclick: () => editar(n, recargar)}, 'Editar') : null,
       puedeOtras ? h('button.btn.mini.peligro', {onclick: async () => {
