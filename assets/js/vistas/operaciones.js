@@ -4,6 +4,7 @@ import {h, poner, txt, num, eur, eur2, miles, pct, fechaCorta, normal, suma, hoy
 import * as api from '../api.js';
 import {tarjeta, tabla, kpi, kpis, etiquetaEstado, marca, ventanaFormulario, aviso, filtros} from '../ui.js';
 import {catalogoCostes, materialesDe, costeApuntado, margenEstimado} from '../materiales.js';
+import {abrirPresupuestoIngenieria, puedeIngenieria} from './presupuesto-ingenieria.js';
 
 const camposOperacion = (cliente) => [
   {separador: 'Qué se vende'},
@@ -195,7 +196,9 @@ export function tarjetaOperacion(o, cliente, refrescar) {
           ? marca(num(o.cuota) ? eur2(o.cuota) + '/mes · ' + num(o.plazo_meses) + ' meses' : 'Financiado')
           : marca('Contado'),
         num(o.ayudas_estimadas) ? marca('Ayudas ' + eur(o.ayudas_estimadas)) : null,
-        num(o.cae_estimado) ? marca('CAE ' + eur(o.cae_estimado)) : null),
+        num(o.cae_estimado) ? marca('CAE ' + eur(o.cae_estimado)) : null,
+        /* 04/12/2026 (Nando): presupuesto de la fotovoltaica para la ingeniería. Solo dirección. */
+        puedeIngenieria(o) ? h('button.btn.mini', {onclick: () => abrirPresupuestoIngenieria(o, cliente), title: 'Presupuesto de ejecución material con todas las partidas, para la ingeniería'}, '📐 Presupuesto ingeniería') : null),
 
       h('.doble',
         h('div',
