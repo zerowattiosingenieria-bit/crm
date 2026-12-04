@@ -10,7 +10,7 @@
 
 import {h, poner, txt, fechaCorta, etiquetaCliente} from '../util.js';
 import * as api from '../api.js';
-import {tarjeta, kpi, kpis, marca, cargando, filtros, ventanaFormulario, aviso, avisoError} from '../ui.js';
+import {tarjeta, kpi, kpis, marca, cargando, filtros, ventanaFormulario, aviso, avisoError, selectorBuscable} from '../ui.js';
 
 const URG = {alta: ['Alta', 'mal'], media: ['Media', 'aviso'], baja: ['Baja', 'info']};
 const ORIGEN = {aviso: 'Aviso del equipo', whatsapp: 'WhatsApp', portal: 'App del cliente', agente: 'Centro de Mando'};
@@ -39,7 +39,8 @@ export async function vistaIncidencias({ir}) {
         {id: 'urgencia', et: 'Urgencia', tipo: 'select', opciones: [['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']], vacio: false},
         {id: 'fecha', et: 'Desde', tipo: 'fecha'},
         datos.direccion ? {id: 'responsable_id', et: 'Responsable', tipo: 'select', opciones: (datos.responsables || []).map(r => [r.id, r.nombre]), vacio: 'Sin asignar'} : null,
-        {id: 'cliente_id', et: 'Cliente', tipo: 'select', opciones: opcionesClientes(), vacio: 'Sin cliente', ancho: 3},
+        /* 04/12/2026 (Nando): «hay muchos clientes en el desplegable: que se pueda escribir para ir buscándolos». */
+        {id: 'cliente_id', et: 'Cliente', tipo: 'buscar', opciones: opcionesClientes(), vacio: 'Sin cliente', ancho: 3, pista: 'Escribe nombre o dirección para buscar…'},
         {id: 'detalle', et: 'Detalle', tipo: 'area', filas: 3, ancho: 3, pista: 'Hechos, importes y fechas'}
       ].filter(Boolean),
       valores: previa ? {...previa} : {urgencia: 'media', fecha: new Date().toLocaleDateString('sv-SE')},
@@ -168,8 +169,8 @@ export async function vistaAvisarIncidencia({id, ir}) {
   const clientes = (api.estado.clientes || []).slice().sort((a, b) => etiquetaCliente(a).localeCompare(etiquetaCliente(b)));
   const titulo = h('input', {type: 'text', maxlength: 300, placeholder: 'Ej.: «Megara 6 · salta el diferencial con la aerotermia»', estilo: {width: '100%'}});
   const urg = h('select', ['alta', 'media', 'baja'].map(u => h('option', {value: u, selected: u === 'media'}, URG[u][0])));
-  const cli = h('select', {estilo: {width: '100%'}}, h('option', {value: ''}, 'Sin cliente'),
-    clientes.map(c => h('option', {value: c.id, selected: c.id === id}, etiquetaCliente(c))));
+  const cli = selectorBuscable({id: 'cliente_avisar', opciones: clientes.map(c => [c.id, etiquetaCliente(c)]), vacio: 'Sin cliente',
+    pista: 'Escribe nombre o dirección para buscar…'}, id || '');
   const det = h('textarea', {rows: 5, placeholder: 'Qué ha pasado, desde cuándo, qué ha dicho el cliente…', estilo: {width: '100%', resize: 'vertical'}});
   const hecho = h('div');
   const campo = (et, el) => h('label', {estilo: {display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0}}, h('span.nota', et), el);

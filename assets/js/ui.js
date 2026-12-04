@@ -149,7 +149,7 @@ export function tabla(columnas, filas, opciones = {}) {
  * tipo: texto | numero | euro | fecha | hora | select | area | tel | email | check
  */
 const sinAcentos = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-function selectorBuscable(campo, v) {
+export function selectorBuscable(campo, v) {
   const ops = (campo.opciones || []).map(o => Array.isArray(o) ? o : [o, o]);
   const etDe = val => (ops.find(o => String(o[0]) === String(val ?? '')) || [, ''])[1];
   const entrada = h('input', {type: 'search', id: 'c_' + campo.id, autocomplete: 'off', placeholder: campo.pista || 'Escribe para buscar…', value: etDe(v)});
