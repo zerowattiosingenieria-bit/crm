@@ -35,7 +35,9 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&
 
 /** Precio de venta de la parte fotovoltaica (con IVA): FV + baterías. */
 export const ventaFV = o => num(o.importe_fv) + num(o.importe_bateria);
-export const puedeIngenieria = o => api.puede('finanzas') && ventaFV(o) > 0;
+/* Solo dirección (superadmin/admin): ni comerciales, ni captadores, ni gestoría, ni agentes. */
+export const esDireccion = () => ['superadmin', 'admin'].includes(String((api.estado.usuario || {}).rol || '').toLowerCase()) && api.puede('finanzas') && api.puede('editarTodo');
+export const puedeIngenieria = o => esDireccion() && ventaFV(o) > 0;
 
 function paneles(o) {
   if (num(o.paneles_num)) return num(o.paneles_num);
@@ -83,6 +85,7 @@ const ORDEN = ['Fotovoltaica', 'Baterías', 'Mano de obra', 'Legalización'];
 const CAPITULO = {'Fotovoltaica': 'Generador fotovoltaico, inversor y equipos eléctricos', 'Baterías': 'Sistema de almacenamiento', 'Mano de obra': 'Mano de obra, montaje y medios auxiliares', 'Legalización': 'Legalización y tramitación'};
 
 export function abrirPresupuestoIngenieria(o, c) {
+  if (!esDireccion()) return;
   const P = partidas(o);
   if (!P.lineas.length) return aviso('No hay partidas para esta instalación (falta el catálogo de costes).', 'error');
   const hoy = hoyISO().split('-').reverse().join('/');
