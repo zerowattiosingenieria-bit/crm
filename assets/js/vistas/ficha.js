@@ -29,6 +29,7 @@ import {INVERSORES_SOLAX, BATERIAS_SOLAX, aeroRecomendada, comprobarEquipo, busc
 const inversorSugerido = (kwp, tri) => { const i = inversorRecomendado(kwp, tri); return i.n + ' (' + String(i.kw).replace('.', ',') + ' kW, hasta ' + i.pvMax + ' kWp)'; };
 import {tarjeta, formulario, marca, aviso, avisoError, confirmar, cargando, ventana} from '../ui.js';
 import {gastoAnual} from './clientes.js';
+import {panelFotosIngeniero} from './fotos-ingeniero.js';
 
 export const PREFIJO_FICHA = 'FICHA_DIM_V1:';
 const MARCA_INICIO = '=== FICHA DE DIMENSIONADO ===';
@@ -1304,6 +1305,8 @@ export function panelFicha(cliente) {
       notaCRM,
       h('.doble.ficha-dim',
         h('div', fichaOp, bloques,
+          /* 04/12/2026 (Nando): las fotos que necesita el ingeniero, descritas una a una. */
+          h('.tarjeta', h('.cuerpo', panelFotosIngeniero(cliente.id, d.archivos || [], a => { if (a.clase === 'foto') fotos++; }))),
           h('.acciones.ficha-fin', ...botonGuardar(null))),
         h('div',
           tarjeta('Resumen en vivo', resumen, {subtitulo: 'Se recalcula al escribir · importes con IVA'}),

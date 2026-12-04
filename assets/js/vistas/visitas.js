@@ -14,6 +14,7 @@ import {h, poner, txt, hoyISO, telHref} from '../util.js';
 import * as api from '../api.js';
 import {cargando, avisoError, aviso} from '../ui.js';
 import {prepara, abrirArchivo} from './proyecto.js';
+import {panelFotosIngenieroCliente} from './fotos-ingeniero.js';
 
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -161,6 +162,8 @@ export async function vistaVisitas({ir}) {
       const galeria = h('input', {type: 'file', accept: 'image/*,application/pdf', multiple: true, hidden: true});
       [camara, galeria].forEach(inp => inp.addEventListener('change', () => { nuevos = nuevos.concat(Array.from(inp.files || [])); inp.value = ''; cuenta(); }));
       cuenta();
+      /* 04/12/2026 (Nando): qué fotos necesita el ingeniero, una a una; las que se suban aquí cuentan para pedir. */
+      const fotosIng = panelFotosIngenieroCliente(c.id, a => { if (a.clase === 'foto') { pr.fotos = (pr.fotos || 0) + 1; cuenta(); } }, {compacto: true});
       const pedirBtn = h('button.btn.lima.vis-proy-btn', {type: 'button', onclick: async () => {
         if (!txt(desc.value)) return aviso('Describe el proyecto para que el ingeniero sepa qué hacer.');
         const fotosNuevas = nuevos.filter(f => /^image\//.test(f.type)).length;
@@ -185,6 +188,7 @@ export async function vistaVisitas({ir}) {
       return h('div.vis-proy.form' + (falta ? '.falta' : ''),
         falta ? h('div.vis-proy-aviso', h('b', '⚠ El ingeniero necesita: '), pr.faltan || 'más datos') : h('b.vis-proy-tit', 'Pedir el proyecto al ingeniero'),
         desc,
+        h('div', {estilo: {margin: '8px 0'}}, fotosIng),
         h('div.vis-fila.fin',
           h('div.vis-proy-fotos',
             h('button.btn.vis-proy-foto', {type: 'button', onclick: () => camara.click()}, '📷 Hacer foto'),
