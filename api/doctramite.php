@@ -14,7 +14,7 @@
  * - Los de trámite solo cuentan si los ha subido o marcado dirección (alcance «todo»: Rubén, Nando,
  *   superadmin) o el agente que guarda lo que llega por correo y WhatsApp. Nadie más puede subirlos
  *   ni marcarlos (proyectos.php lo bloquea).
- * - Los del cliente (DNI, aceptación, IBI, financiación) los sube quien lleva al cliente.
+ * - Los del cliente (DNI, aceptación, factura eléctrica, financiación) los sube quien lleva al cliente.
  */
 
 require_once __DIR__ . '/base.php';
@@ -23,7 +23,8 @@ require_once __DIR__ . '/base.php';
 const DOCS_TRAMITE = [
   'dni'          => ['dni', 'DNI / NIE del titular', 'ambos', 'firmada', 1, 'cliente', '🪪'],
   'aceptacion'   => ['proyecto_firmado', 'Proyecto firmado (aceptación)', 'ambos', 'firmada', 1, 'cliente', '✍️'],
-  'ibi'          => ['ibi', 'Recibo del IBI', 'ambos', 'firmada', 1, 'cliente', '🏠'],
+  /* 04/12/2026 (Nando): «en documentos cámbiame el IBI por subir factura eléctrica». */
+  'factura_luz'  => ['factura_luz', 'Factura eléctrica', 'ambos', 'firmada', 1, 'cliente', '💡'],
   'financiacion' => ['financiacion', 'Contrato de financiación', 'financiado', 'firmada', 1, 'cliente', '🏦'],
   'cee_antes'    => ['certificado_energetico', 'Certificado energético (antes)', 'ambos', 'firmada', 1, 'tramite', '📊'],
   'cie'          => ['cie', 'CIE / boletín eléctrico', 'fv', 'instalada', 1, 'tramite', '⚡'],

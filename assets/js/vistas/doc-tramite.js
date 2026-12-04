@@ -26,7 +26,7 @@ function elegirYSubir(cliente_id, d, despues) {
     try {
       aviso('Subiendo ' + d.nombre + '…');
       const listo = await prepara(f, 'documento');
-      listo.clase = 'documento';
+      listo.clase = d.tipo_doc === 'factura_luz' ? 'factura_luz' : 'documento';  // la factura va con las demás facturas de luz
       listo.nombre = d.nombre.replace(/[\/()]/g, '').replace(/\s+/g, ' ').trim() + ' - ' + listo.nombre;
       await api.subirArchivo(Object.assign({cliente_id, tipo_doc: d.tipo_doc}, listo));
       aviso(d.nombre + ' subido ✓');
