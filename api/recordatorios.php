@@ -16,6 +16,9 @@
  *    propuestas listas sin enviar, fichas sin teléfono o dirección y el
  *    parte del día sin mandar.
  *  - Lo mismo no se repite antes de 3 días. Se apaga con avisos_crm = no.
+ *  - 04/12/2026 (Nando): a las 19:30, al captador, los clientes con los que nos sentamos hace
+ *    una semana para que les llame al día siguiente; al comercial, a los 3 días de la sentada,
+ *    que mande el proyecto si no está marcado como enviado.
  *
  * 03/12/2026 (Nando): en ese mismo correo, a cada captador y comercial,
  * «el día que van a llegar los materiales tanto de aerotermia como de
@@ -94,6 +97,11 @@ function pendientesCRM_(string $hoy): array {
   $desdeYa = function ($f) use ($desde) { $d = trozo_($f, 0, 10); return $d !== '' && strcmp($d, $desde) >= 0; };
   $ddmmaaaa = fn($f) => implode('/', array_reverse(explode('-', $f)));
 
+  /* 04/12/2026 (Nando): llamadas del captador tras la sentada y proyecto sin enviar a los 3 días. */
+  $SEG = []; foreach (leer_('SEGUIMIENTO') as $x) $SEG[txt_($x['cliente_id'])][] = $x;
+  $firmados = []; foreach (leer_('OPERACIONES') as $x) if (txt_($x['fecha_firma']) !== '' || txt_($x['fecha_contrato']) !== '') $firmados[txt_($x['cliente_id'])] = 1;
+  $cerrado = fn($c) => !$c || in_array(normal_($c['estado'] ?? ''), ['ganado', 'perdido', 'ko', 'descartado'], true) || txt_($c['ko_motivo'] ?? '') !== '' || !empty($firmados[txt_($c['id'])]);
+
   foreach (leer_('CAPTACIONES') as $k) {
     $c = $C[txt_($k['cliente_id'])] ?? null;
     $f = trozo_($k['fecha'], 0, 10);
@@ -110,6 +118,29 @@ function pendientesCRM_(string $hoy): array {
       if (!$pr || in_array(normal_($pr['estado']), ['', 'borrador'], true)) {
         $add($k['comercial_id'], 'sinproy|' . $k['cliente_id'], 'Sentada en ' . $nombre($c) . ' sin proyecto pedido al ingeniero.',
           'Modo visita › Guardar y mandar al ingeniero (con al menos una foto).');
+      }
+    }
+    /* Captador: a la semana de la sentada, llamar al cliente (del día 7 al 14, si sigue sin firmar
+       y el captador no ha apuntado ya un contacto con él desde ese día). */
+    if (txt_($k['captador_id']) !== '' && ($res === 'sentada' || $res === 'potencial') && $desdeYa($fr) && !$cerrado($c)) {
+      $dias = diasEntre_($fr, $hoy);
+      $d7 = sumarDias_($fr, 7);
+      $yaLlamo = false;
+      foreach ($SEG[txt_($k['cliente_id'])] ?? [] as $sg) {
+        if (mismo_($sg['usuario_id'] ?? '', $k['captador_id']) && strcmp(trozo_($sg['fecha'], 0, 10), $d7) >= 0) { $yaLlamo = true; break; }
+      }
+      if ($dias >= 7 && $dias <= 14 && !$yaLlamo) {
+        $add($k['captador_id'], 'llamar7|' . $k['id'], 'Llama mañana a ' . $nombre($c) . ': hace ' . $dias . ' días de la sentada (' . $ddmmaaaa($fr) . ') y aún no ha firmado. Pregúntale qué le pareció el proyecto y si tiene dudas.',
+          'Ficha del cliente › + Apuntar › Llamada (con lo que te diga).');
+      }
+    }
+    /* Comercial: a los 3 días de la sentada, el proyecto tiene que estar enviado. */
+    if (txt_($k['comercial_id']) !== '' && ($res === 'sentada' || $res === 'potencial') && $desdeYa($fr) && diasEntre_($fr, $hoy) >= 3 && !$cerrado($c)) {
+      $pr = $P[txt_($k['cliente_id'])] ?? null;
+      $enviado = normal_($k['proyecto_enviado'] ?? '') === 'si' || ($pr && txt_($pr['enviado'] ?? '') !== '');
+      if ($pr && !in_array(normal_($pr['estado']), ['', 'borrador'], true) && !$enviado) {
+        $add($k['comercial_id'], 'enviar3|' . $k['cliente_id'], 'Han pasado ' . diasEntre_($fr, $hoy) . ' días desde la sentada en ' . $nombre($c) . ' (' . $ddmmaaaa($fr) . ') y el proyecto no está marcado como enviado: mándaselo al cliente.',
+          'Ficha › Proyecto › Enviar la propuesta › «Ya se lo he enviado» (o en «Mis visitas», marca «Proyecto enviado»).');
       }
     }
     /* Captador: ficha de captación incompleta. */
