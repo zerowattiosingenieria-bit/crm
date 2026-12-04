@@ -95,6 +95,7 @@ function acciones_(): array {
     'generarNomina' => 'accGenerarNomina_',
     'guardarNomina' => 'accGuardarNomina_',
     'subirNomina' => 'accSubirNomina_',
+    'marketing' => 'accMarketing_', 'marketingInicio' => 'accMarketingInicio_', 'marketingTrozo' => 'accMarketingTrozo_', 'marketingFin' => 'accMarketingFin_', 'marketingBorrar' => 'accMarketingBorrar_',
     'descargarNomina' => 'accDescargarNomina_',
     'borrarNomina' => 'accBorrarNomina_',
     'guardarJornada' => 'accGuardarJornada_',

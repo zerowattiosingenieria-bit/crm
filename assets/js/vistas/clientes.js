@@ -739,6 +739,9 @@ export async function vistaCliente({id, ir, refrescar}) {
       import('./visor3d.js').then(m => m.vistaVisor3d({id: c.id, embebido: true})).then(n => poner(caja, n))
         .catch(e => poner(caja, h('p.nota', 'No se ha podido abrir la simulación: ' + e.message))); return caja; }],
     ['instalaciones', 'Instalaciones (' + ops.length + ')', () => panelOperaciones(c, ops, refrescar, acc.instalacion)],
+    /* 04/12/2026 (Nando): fotos y vídeos de marketing, antes y después de cada instalación. */
+    ['marketing', '🎬 Marketing', () => { const caja = h('div', h('p.nota', 'Cargando…'));
+      import('./marketing.js').then(m => poner(caja, m.panelMarketing(c))).catch(e => poner(caja, h('p.nota', 'No se ha podido abrir Marketing: ' + e.message))); return caja; }],
     veSubcontratas() && ['instaladores', 'Instaladores', () => panelInstaladores(c, ir)],
     /* Solo dirección: facturas, gastos, cobros y estimado de este cliente (21/11/2026). */
     api.puede('finanzas') && ['dinero', '🔒 Dinero', () => panelDineroCliente(c, ops)]

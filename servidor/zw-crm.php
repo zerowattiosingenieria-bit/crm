@@ -142,7 +142,7 @@ function zw_portal_servir($host, $tipo) {
     /* El backend: /api, /api/ y /api/<nombre> -> /crm/api/<nombre>.php (index.php por defecto) */
     if (preg_match('#^/api(?:/([a-z0-9_\-]+)(?:\.php)?)?/?$#i', $uri, $m)) {
         $nombre = isset($m[1]) && $m[1] !== '' ? $m[1] : 'index';
-        if ($nombre[0] === '_' || !in_array($nombre, ['index', 'exportar', 'copia', 'cron', 'puesta_a_punto', 'desempaquetar'], true)) { http_response_code(404); header('Content-Type: text/plain'); echo 'No encontrado'; exit; }
+        if ($nombre[0] === '_' || !in_array($nombre, ['index', 'exportar', 'copia', 'cron', 'puesta_a_punto', 'desempaquetar', 'media'], true)) { http_response_code(404); header('Content-Type: text/plain'); echo 'No encontrado'; exit; }
         $f = $raiz . '/api/' . $nombre . '.php';
         if (is_file($f)) {
             if (!defined('ZW_API_NOMBRE')) define('ZW_API_NOMBRE', $nombre);
