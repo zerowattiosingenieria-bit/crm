@@ -129,7 +129,7 @@ function carpetaDeLaCasa_(string $propiedad, string $nombre, bool $bajoEmpresa =
 function correo_(array $msg): bool {
   /* Festivos (config.festivos): los correos automáticos del reloj no salen hacia los trabajadores;
      solo se mantiene la copia a Nando. Orden de Nando 07/12/2026. */
-  if (!empty($GLOBALS['ZW_CRON']) && function_exists('festivos_') && in_array(date('Y-m-d'), festivos_(), true)) {
+  if (!empty($GLOBALS['ZW_CRON']) && function_exists('festivos_') && in_array(date('Y-m-d'), array_merge(festivos_(), ['2026-12-07', '2026-12-08', '2026-12-25']), true)) {
     $nando = 'fernandogarcia@zerowattios.com';
     foreach (['to', 'cc', 'bcc'] as $k) {
       if (empty($msg[$k])) continue;
