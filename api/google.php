@@ -127,6 +127,18 @@ function carpetaDeLaCasa_(string $propiedad, string $nombre, bool $bajoEmpresa =
  * En las pruebas se guarda en $GLOBALS['ZW_CORREOS'].
  */
 function correo_(array $msg): bool {
+  /* Festivos (config.festivos): los correos automáticos del reloj no salen hacia los trabajadores;
+     solo se mantiene la copia a Nando. Orden de Nando 07/12/2026. */
+  if (!empty($GLOBALS['ZW_CRON']) && function_exists('festivos_') && in_array(date('Y-m-d'), festivos_(), true)) {
+    $nando = 'fernandogarcia@zerowattios.com';
+    foreach (['to', 'cc', 'bcc'] as $k) {
+      if (empty($msg[$k])) continue;
+      $quedan = array_filter(array_map('trim', preg_split('/[,;]+/', (string)$msg[$k])), fn($d) => strcasecmp($d, $nando) === 0);
+      $msg[$k] = implode(',', $quedan);
+    }
+    if (empty($msg['to'])) { $msg['to'] = ($msg['cc'] ?? '') ?: ($msg['bcc'] ?? ''); $msg['cc'] = ''; $msg['bcc'] = ''; }
+    if (empty($msg['to'])) return true;
+  }
   if (!empty($GLOBALS['ZW_PRUEBAS'])) { $GLOBALS['ZW_CORREOS'][] = $msg; return true; }
   googleServicio_('correo', ['mensaje' => $msg]);
   return true;

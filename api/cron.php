@@ -94,6 +94,7 @@ function tocaTarea_(string $clave, array $dias, string $hora, DateTime $ahora): 
 /** Un tic del reloj. Devuelve lo que ha hecho. */
 function ejecutarCron_(string $raiz = ''): array {
   $hecho = [];
+  $GLOBALS['ZW_CRON'] = true;   // correo_() no escribe a los trabajadores en festivos
   /* Que dos tics no se pisen. */
   $db = db_();
   if (!$db->query("SELECT GET_LOCK('zw_cron', 0)")->fetchColumn()) return ['ocupado' => true];
