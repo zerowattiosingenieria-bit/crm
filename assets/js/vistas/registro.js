@@ -48,7 +48,7 @@ const QUE = {
   vacaciones: 'Mira las vacaciones', mapa: 'Abre el mapa', usuarios: 'Mira los usuarios',
   registro: 'Mira el registro', directorio: 'Busca en el directorio',
   directorioFicha: 'Abre una ficha del directorio', puertas: 'Mira las puertas', banco: 'Abre el banco',
-  copias: 'Mira las copias', descargarCopia: 'Descarga una copia',
+  copias: 'Mira las copias', descargarCopia: 'Descarga una copia', copiaCompleta: 'Descarga una copia completa', restaurarTrozo: 'Sube una copia', restaurarCopia: 'Restaura una copia',
   /* cambios que se cuentan solos */
   alta_cliente: 'Da de alta un cliente', editar_cliente: 'Cambia un cliente',
   borrar_cliente: 'Borra un cliente', alta_operacion: 'Da de alta una instalación',

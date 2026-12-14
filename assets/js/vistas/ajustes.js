@@ -253,6 +253,7 @@ export async function vistaAjustes({refrescar}) {
     formularios.map(x => tarjeta(x.titulo, x.f.nodo)),
     h('.acciones', btn),
     resumenSemanal(),
+    copiaLocal(),
     copiasSeguridad());
 }
 
@@ -298,6 +299,73 @@ function resumenSemanal() {
   });
 }
 
+/* ---------- copia en el ordenador (14/12/2026) ----------
+   «Descargar copia» y «Restaurar una copia», solo para el superadmin y Nando.
+   El fichero es el mismo .json.gz que la copia de los viernes de Drive. */
+const COPIA_LOCAL = ['U-000001', 'U-000004'];
+
+function copiaLocal() {
+  const u = api.estado.usuario || {};
+  if (!COPIA_LOCAL.includes(String(u.id))) return null;
+
+  const btnBajar = h('button.btn.mini.primario', 'Descargar copia');
+  btnBajar.addEventListener('click', async () => {
+    btnBajar.disabled = true;
+    const original = btnBajar.textContent;
+    btnBajar.textContent = 'Preparando la copia…';
+    try {
+      const r = await api.pedir('copiaCompleta');
+      const bin = atob(r.datos);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], {type: 'application/gzip'}));
+      const a = h('a', {href: url, download: r.nombre});
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      aviso('Copia descargada: ' + r.nombre + ' (' + miles(r.filas) + ' filas).');
+    } catch (e) { avisoError(e); }
+    finally { btnBajar.disabled = false; btnBajar.textContent = original; }
+  });
+
+  const elegir = h('input', {type: 'file', accept: '.gz,.json,application/gzip,application/json', estilo: {display: 'none'}});
+  const btnSubir = h('button.btn.mini', 'Restaurar una copia');
+  btnSubir.addEventListener('click', () => { elegir.value = ''; elegir.click(); });
+  elegir.addEventListener('change', async () => {
+    const f = elegir.files && elegir.files[0];
+    if (!f) return;
+    if (!/\.(json|gz)$/i.test(f.name)) return aviso('Elige una copia del CRM (.json.gz).', 'error');
+    if (!await confirmar('Se van a sustituir TODOS los datos del CRM por los de «' + f.name + '». ' +
+      'Lo que se haya metido después de esa copia se pierde. Antes se guarda automáticamente una copia de lo que hay ahora en Drive, por si hay que volver atrás.',
+      {titulo: 'Restaurar una copia', botón: 'Sí, restaurar'})) return;
+    btnSubir.disabled = btnBajar.disabled = true;
+    const original = btnSubir.textContent;
+    try {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      let b64 = '';
+      for (let i = 0; i < buf.length; i += 0x8000) b64 += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      b64 = btoa(b64);
+      const subida = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+      const TROZO = 3 * 1024 * 1024;
+      const total = Math.ceil(b64.length / TROZO);
+      for (let n = 0; n < total; n++) {
+        btnSubir.textContent = 'Subiendo ' + Math.round((n + 1) / total * 100) + ' %…';
+        await api.pedir('restaurarTrozo', {subida, n, total, contenido: b64.slice(n * TROZO, (n + 1) * TROZO)});
+      }
+      btnSubir.textContent = 'Restaurando…';
+      const r = await api.pedir('restaurarCopia', {subida, confirmo: 'RESTAURAR'});
+      aviso('Copia restaurada: ' + r.tablas + ' tablas, ' + miles(r.filas) + ' filas (copia del ' + txt(r.generada) + '). ' +
+        'Lo de antes quedó guardado en Drive: ' + txt(r.copia_previa) + '.');
+      setTimeout(() => location.reload(), 2500);
+    } catch (e) { avisoError(e); }
+    finally { btnSubir.disabled = btnBajar.disabled = false; btnSubir.textContent = original; }
+  });
+
+  return tarjeta('Copias de seguridad', h('div', elegir), {
+    subtitulo: 'Descarga todos los datos en un fichero y guárdalo en el ordenador o en Drive. Con «Restaurar» vuelves a cargarlos.',
+    acciones: [btnBajar, btnSubir]
+  });
+}
+
 /* ---------- copias de seguridad ---------- */
 function copiasSeguridad() {
   const caja = h('div', cargando('Mirando las copias…'));
@@ -322,14 +390,14 @@ function copiasSeguridad() {
         finally { btn.disabled = false; btn.textContent = original; }
       });
 
-      poner(caja, tarjeta('Copias de seguridad', t, {
+      poner(caja, tarjeta('Copias automáticas en Drive', t, {
         sinRelleno: true,
         subtitulo: 'Cada viernes sobre las 19:15 se guarda una copia; las de más de ' +
           d.meses + ' meses se borran solas',
         acciones: [h('a.btn.mini', {href: d.carpeta, target: '_blank'}, 'Abrir la carpeta'), btn]
       }));
     } catch (e) {
-      poner(caja, tarjeta('Copias de seguridad',
+      poner(caja, tarjeta('Copias automáticas en Drive',
         h('div', h('p.nota', txt(e.message)),
           h('p.nota', 'Si es la primera vez, ejecuta instalarDisparadores() en el editor de Apps Script.'))));
     }

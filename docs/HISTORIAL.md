@@ -8,6 +8,12 @@ Esto no sustituye al manual: el manual cuenta cómo se usa el CRM hoy
 luego no hay manera de reconstruir.
 
 
+## 14/12/2026 · Ajustes: descargar y restaurar una copia completa
+
+- Nueva tarjeta «Copias de seguridad» en Ajustes, solo para el superadmin (U-000001) y Nando (U-000004), comprobado también en el servidor: «Descargar copia» baja todas las tablas (menos las sesiones) en un `.json.gz` para guardarlo en el ordenador o en Drive; «Restaurar una copia» lo vuelve a cargar.
+- Restaurar sustituye todas las tablas de golpe (todo o nada, con el candado del servidor) y, antes de tocar nada, guarda una copia de lo que hay en Drive (BACKUP CRM ZERO WATTIOS) para poder volver atrás. Las sesiones no se tocan. Pide confirmación y acepta también las copias `.json.gz` de los viernes.
+- El fichero se sube a trozos de 3 MB (`restaurarTrozo`) y se restaura con `restaurarCopia` (`confirmo: 'RESTAURAR'`). Las copias automáticas de Drive siguen en su tarjeta, ahora «Copias automáticas en Drive».
+
 
 ## 12/11/2026 · Mis visitas: botón de WhatsApp
 

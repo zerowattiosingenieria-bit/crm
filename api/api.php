@@ -144,6 +144,9 @@ function acciones_(): array {
     'copias' => 'accCopias_',
     'copiaAhora' => 'accCopiaAhora_',
     'descargarCopia' => 'accDescargarCopia_',
+    'copiaCompleta' => 'accCopiaCompleta_',
+    'restaurarTrozo' => 'accRestaurarTrozo_',
+    'restaurarCopia' => 'accRestaurarCopia_',
 
     /* resumen semanal por correo */
     'resumenSemanalAhora' => 'accResumenSemanalAhora_',
