@@ -18,17 +18,20 @@ export async function vistaVacaciones({ir, refrescar}) {
   const caja = h('div');
   const contenido = h('div', cargando());
   const puedeAprobar = api.puede('nominasAjenas');
-  const est = {anio: hoyISO().slice(0, 4), usuario_id: api.estado.usuario.id};
+  /* 15/12/2026 (Nando): todo el mundo puede pedir ya las vacaciones del año que viene.
+     Desde octubre la pantalla abre directamente en el año siguiente. */
+  const actual = Number(hoyISO().slice(0, 4));
+  const mesHoy = Number(hoyISO().slice(5, 7));
+  const est = {anio: String(mesHoy >= 10 ? actual + 1 : actual), usuario_id: api.estado.usuario.id};
 
   const anios = [];
-  const actual = Number(hoyISO().slice(0, 4));
   for (let a = actual - 1; a <= actual + 1; a++) anios.push(String(a));
 
   const controles = [{id: 'anio', tipo: 'select', valor: est.anio, opciones: anios}];
   if (puedeAprobar) controles.push({id: 'usuario_id', tipo: 'select', valor: est.usuario_id,
     opciones: api.estado.usuarios.map(u => [u.id, u.nombre + ' · ' + capital(u.rol)])});
 
-  const f = filtros(controles, v => { Object.assign(est, v); cargar(); });
+  const f = filtros(controles, v => { Object.assign(est, v); pintaCambioAnio(); cargar(); });
 
   async function cargar() {
     poner(contenido, cargando());
@@ -38,7 +41,24 @@ export async function vistaVacaciones({ir, refrescar}) {
     } catch (e) { avisoError(e); poner(contenido, h('.vacio', txt(e.message))); }
   }
 
-  poner(caja, f.nodo, contenido);
+  /* Aviso para cambiar de año sin buscar el desplegable. */
+  const cambioAnio = h('div');
+  function pintaCambioAnio() {
+    const otro = String(est.anio === String(actual + 1) ? actual : actual + 1);
+    const btn = h('button.btn.mini' + (otro === String(actual + 1) ? '.lima' : ''),
+      otro === String(actual + 1) ? 'Pedir las vacaciones de ' + otro : 'Ver ' + otro);
+    btn.addEventListener('click', () => {
+      est.anio = otro;
+      const sel = f.nodo.querySelector('select');
+      if (sel) sel.value = otro;
+      pintaCambioAnio(); cargar();
+    });
+    poner(cambioAnio, h('p.nota', {estilo: {margin: '0 0 10px'}},
+      'Estás en ' + est.anio + '. ', btn));
+  }
+  pintaCambioAnio();
+
+  poner(caja, f.nodo, cambioAnio, contenido);
   await cargar();
   return caja;
 }

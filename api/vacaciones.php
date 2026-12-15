@@ -89,6 +89,23 @@ function accSolicitarVacaciones_(array $u, array $p): array {
   /* Dirección puede pedir en nombre de alguien; el resto, solo para sí. */
   $objetivoId = (!empty(permisos_($u)['nominasAjenas']) && txt_($p['usuario_id'] ?? '') !== '') ? txt_($p['usuario_id']) : $u['id'];
   $anio = substr($desde, 0, 4);
+  /* 15/12/2026 (Nando): se pueden pedir las del año que viene (y no más allá).
+     Un periodo que cruza de año (p. ej. 28/12 al 8/1) se parte en dos, una petición por año. */
+  $anioHoy = (int)substr(hoyISO_(), 0, 4);
+  if ((int)substr($hasta, 0, 4) > $anioHoy + 1) {
+    return ['ok' => false, 'error' => 'Solo se pueden pedir vacaciones de ' . $anioHoy . ' y ' . ($anioHoy + 1) . '.'];
+  }
+  if (substr($hasta, 0, 4) !== $anio && empty($p['_parte'])) {
+    $finAnio = $anio . '-12-31'; $iniSig = substr($hasta, 0, 4) . '-01-01';
+    $a1 = laborablesEntre_($desde, $finAnio)['dias'] ? accSolicitarVacaciones_($u, array_merge($p, ['desde' => $desde, 'hasta' => $finAnio, '_parte' => 1])) : ['ok' => true];
+    if (empty($a1['ok'])) return $a1;
+    $a2 = laborablesEntre_($iniSig, $hasta)['dias'] ? accSolicitarVacaciones_($u, array_merge($p, ['desde' => $iniSig, 'hasta' => $hasta, '_parte' => 1])) : ['ok' => true];
+    if (empty($a2['ok'])) {
+      if (!empty($a1['vacaciones']['id'])) borrar_('VACACIONES', $a1['vacaciones']['id']);
+      return $a2;
+    }
+    return ['ok' => true, 'vacaciones' => $a2['vacaciones'] ?? ($a1['vacaciones'] ?? null), 'partida' => true];
+  }
   $cuenta = laborablesEntre_($desde, $hasta);
   if (!$cuenta['dias']) return ['ok' => false, 'error' => 'Ese periodo no tiene ningún día laborable.'];
 
