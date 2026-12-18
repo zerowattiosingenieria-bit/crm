@@ -272,7 +272,7 @@ function sesion_($token): ?array {
     return null;
   }
 
-  /* Además del tope de doce horas, una sesión parada deja de valer: un
+  /* Además del tope de 24 horas, una sesión parada deja de valer: un
      portátil olvidado abierto en una obra no es una puerta abierta. */
   $visto = txt_($s['ultimo_uso']) ?: txt_($s['creado']);
   $parada = minutosDesde_($visto);

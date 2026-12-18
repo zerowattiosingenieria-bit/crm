@@ -13,7 +13,7 @@ tres meses sin usarlo o que lo quites tú desde **Mi perfil**, donde está la
 lista de los aparatos en los que confías. Si ves alguno que no reconoces,
 quítalo y cambia la clave.
 
-La sesión dura doce horas, y se cierra sola si la dejas dos horas parada. Si
+La sesión dura 24 horas. Si
 fallas la clave cinco veces seguidas, la entrada de ese usuario se cierra diez
 minutos y a dirección le llega un aviso por correo. Cambiar tu clave echa fuera
 a quien estuviera dentro con la anterior.

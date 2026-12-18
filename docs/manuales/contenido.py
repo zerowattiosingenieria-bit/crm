@@ -9,7 +9,7 @@ ENTRAR = [
           'La primera vez, en ese mismo dispositivo, hay que pulsar <b>Configurar servidor</b>, pegar la '
           'dirección que te pase Fernando o Rubén y guardar. Eso se hace una vez por dispositivo.'),
     ('p', 'Entras con tu usuario (tu nombre en minúsculas, sin acentos) y la clave de diez caracteres que '
-          'te han dado en mano. La sesión dura doce horas.'),
+          'te han dado en mano. La sesión dura 24 horas.'),
     ('caja', 'Lo primero que tienes que hacer',
      'Entrar y cambiar la clave desde <b>Mi perfil</b>. La inicial la conoce quien te la dio; la tuya, solo tú. '
      'Mínimo ocho caracteres.'),
