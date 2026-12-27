@@ -203,8 +203,9 @@ function accBorrarCliente_(array $u, array $p): array {
 function accGuardarOperacion_(array $u, array $p): array {
   $d = is_array($p['operacion'] ?? null) ? $p['operacion'] : [];
   $per = permisos_($u);
+  /* 27/12/2026: «fecha_estado» y «fecha_estado_aprox» no se aceptan del navegador: las pone el servidor (marcarFechaEstado_). */
   $campos = array_values(array_filter(ESQUEMA['OPERACIONES'], function ($c) {
-    return !in_array($c, ['id', 'creado', 'creado_por', 'modificado', 'modificado_por'], true);
+    return !in_array($c, ['id', 'creado', 'creado_por', 'modificado', 'modificado_por', 'fecha_estado', 'fecha_estado_aprox'], true);
   }));
 
   $cli = buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $d['cliente_id'] ?? ''));
@@ -232,6 +233,7 @@ function accGuardarOperacion_(array $u, array $p): array {
     foreach ($campos as $c) if (array_key_exists($c, $d)) $cambios[$c] = $d[$c];
     if (empty($per['editarTodo'])) { unset($cambios['comercial_id'], $cambios['captador_id'], $cambios['comerciales_extra']); }
     $cambios['base'] = $calc['base']; $cambios['total'] = $calc['total'];
+    $cambios = marcarFechaEstado_($actual, $cambios);
     $r = actualizar_('OPERACIONES', $d['id'], $cambios);
     sincronizarEstadoCliente_($u, $r);
     /* Si cambia el importe y todavía no se ha cobrado nada, el calendario
@@ -252,6 +254,7 @@ function accGuardarOperacion_(array $u, array $p): array {
   $nueva['estado'] = txt_($nueva['estado'] ?? '') !== '' ? $nueva['estado'] : 'propuesta';
   $nueva['referencia'] = txt_($nueva['referencia'] ?? '') !== '' ? $nueva['referencia']
     : ('ZW-' . substr(hoyISO_(), 0, 4) . '-' . strtoupper(substr(uuidHex_(), 0, 4)));
+  $nueva = marcarFechaEstado_(null, $nueva);
   $r = insertar_('OPERACIONES', $nueva);
   /* Al firmar en contado, el calendario de cobro 50/25/25 se crea solo. */
   if (normal_($r['forma_pago'] ?? '') === 'contado' && num_($r['total']) > 0) crearCobrosEstandar_($u, $r);
@@ -259,6 +262,140 @@ function accGuardarOperacion_(array $u, array $p): array {
   registrar_($u, 'alta_operacion', 'OPERACIONES', $r['id'], $cli['nombre']);
   if (function_exists('cerrarAvisosImporte_')) cerrarAvisosImporte_($u, $r);
   return ['ok' => true, 'operacion' => $r, 'cobros' => cobrosDe_($u, $r['id'])];
+}
+
+/* ---------- 27/12/2026 · fecha de entrada en la fase y mover de fase sin importes (Nando, CRM nuevo) ---------- */
+
+/**
+ * Si el estado cambia (o la operación es nueva), apunta en los cambios cuándo entra en la fase.
+ * La usan todos los caminos que cambian el estado de una operación: guardarOperacion,
+ * cambiarEstadoOperacion, la firma según proyecto y el estado puesto desde la visita.
+ */
+function marcarFechaEstado_(?array $antes, array $cambios): array {
+  $nuevo = normal_($cambios['estado'] ?? '');
+  if ($nuevo === '') return $cambios;
+  if ($antes && normal_($antes['estado'] ?? '') === $nuevo) return $cambios;
+  $cambios['fecha_estado'] = ahora_();
+  $cambios['fecha_estado_aprox'] = '';
+  return $cambios;
+}
+
+/* Lo que se puede enseñar de una operación a quien no es dirección de verdad: nada de importes,
+   base, total, IVA, cuota, reserva, plazo, ayudas, CAE estimado ni precio ajustado. Lista cerrada
+   a propósito: una columna nueva no sale hasta que alguien la apunte aquí. */
+const OP_SIN_DINERO = ['id', 'cliente_id', 'comercial_id', 'captador_id', 'creado', 'creado_por', 'referencia', 'tipo', 'estado',
+  'fecha_estado', 'fecha_estado_aprox', 'fecha_propuesta', 'fecha_contrato', 'fecha_firma',
+  'fecha_prevista_instalacion', 'fecha_instalacion', 'fecha_legalizacion',
+  'paneles_num', 'panel_modelo', 'panel_wp', 'inversor_modelo', 'inversor_kw', 'bateria_kwh', 'bateria_modelo', 'cargador_modelo',
+  'aero_kw', 'aero_modelo', 'deposito_acs', 'deposito_inercia', 'suelo_radiante', 'tejado', 'modificado', 'modificado_por'];
+
+function operacionSinDinero_(array $op): array {
+  $o = [];
+  foreach (OP_SIN_DINERO as $c) if (array_key_exists($c, $op)) $o[$c] = $op[$c];
+  return $o;
+}
+
+/* Fases en las que la operación ya está vendida (las mismas de esGanada_, resumen.php). */
+const OP_ESTADOS_VENDIDA = ['firmada', 'tramite', 'material', 'instalacion', 'instalada', 'legalizada', 'cerrada'];
+
+/**
+ * Mover una obra de fase sin mandar la operación entera (27/12/2026, Nando: administración no ve importes
+ * y guardarOperacion exige todos y recalcula base y total).
+ *
+ *   p: {id, estado, fecha_instalacion?, fecha_legalizacion?, fecha_prevista_instalacion?}
+ *
+ * - SOLO cambia el estado y esas tres fechas. Base, total, importes y COBROS no se leen para escribir ni se tocan.
+ * - Una fecha que no viene (o viene vacía) no se toca: aquí no se borran fechas.
+ * - Hace lo mismo que guardarOperacion al cambiar de estado: el cliente cambia con la operación
+ *   (ganado / negociando / propuesta / perdido), se cierran las tareas que ya no tocan, la captación
+ *   recoge el resultado (con el aviso al captador) y queda en el registro como «editar_operacion».
+ * - Lo que NO hace, a propósito: no crea ni rehace el calendario de cobros (guardarOperacion solo lo rehace
+ *   cuando cambia el importe, y aquí no cambia) y no «firma»: pasar a una fase de vendida una operación que
+ *   nunca se ha firmado se hace con «Firmado según proyecto» o con guardarOperacion, que son los que ponen la
+ *   fecha de firma y el calendario de cobros (de la fecha de firma salen ventas del mes y comisiones).
+ * - Quién: alcance «todo» y editarTodo (administración y dirección).
+ * - La respuesta lleva la operación sin nada de dinero salvo para la dirección de verdad (esDireccionReal_).
+ */
+function accCambiarEstadoOperacion_(array $u, array $p): array {
+  $per = permisos_($u);
+  if (($per['alcance'] ?? '') !== 'todo' || empty($per['editarTodo'])) {
+    return ['ok' => false, 'error' => 'Mover una obra de fase lo hace administración o dirección.'];
+  }
+  $id = txt_($p['id'] ?? '');
+  if ($id === '') return ['ok' => false, 'error' => 'Falta la operación.'];
+  $actual = buscar1_('OPERACIONES', fn($o) => mismo_($o['id'], $id));
+  if (!$actual) return ['ok' => false, 'error' => 'Esa operación ya no existe.'];
+
+  $estado = normal_($p['estado'] ?? '');
+  $validos = array_map(fn($x) => $x[0], CATALOGO['estadosOperacion']);
+  if ($estado === '') return ['ok' => false, 'error' => 'Falta el estado.'];
+  if (!in_array($estado, $validos, true)) return ['ok' => false, 'error' => 'Ese estado no existe: ' . trozo_(txt_($p['estado']), 0, 40) . '.'];
+  $antes = normal_($actual['estado'] ?? '');
+  $cambiaEstado = $estado !== $antes;
+
+  /* Fechas: formato ISO, de verdad, y con sentido. */
+  $hoy = hoyISO_();
+  $nombres = ['fecha_instalacion' => 'instalación', 'fecha_legalizacion' => 'legalización', 'fecha_prevista_instalacion' => 'instalación prevista'];
+  $fechas = [];
+  foreach ($nombres as $campo => $nombre) {
+    $v = $p[$campo] ?? '';
+    if (is_array($v)) return ['ok' => false, 'error' => 'La fecha de ' . $nombre . ' no vale.'];
+    $v = trim(txt_($v));
+    if ($v === '') continue;
+    $m = [];
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) {
+      return ['ok' => false, 'error' => 'La fecha de ' . $nombre . ' tiene que ir como AAAA-MM-DD y existir.'];
+    }
+    if ($campo !== 'fecha_prevista_instalacion' && strcmp($v, $hoy) > 0) {
+      return ['ok' => false, 'error' => 'La fecha de ' . $nombre . ' no puede ser futura.'];
+    }
+    $fechas[$campo] = $v;
+  }
+  $dia = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}/', txt_($v)) ? substr(txt_($v), 0, 10) : '';
+  $inst = $fechas['fecha_instalacion'] ?? $dia($actual['fecha_instalacion'] ?? '');
+  $leg = $fechas['fecha_legalizacion'] ?? $dia($actual['fecha_legalizacion'] ?? '');
+  if ($fechas && $inst !== '' && $leg !== '' && strcmp($leg, $inst) < 0) {
+    return ['ok' => false, 'error' => 'La legalización no puede ser anterior a la instalación (' . $inst . ').'];
+  }
+  /* Al entrar en «instalada» o «legalizada» tiene que quedar su fecha (la que venga o la que ya hubiera). */
+  if ($cambiaEstado && $estado === 'instalada' && $inst === '') return ['ok' => false, 'error' => 'Para pasarla a instalada hace falta la fecha de instalación.'];
+  if ($cambiaEstado && $estado === 'legalizada' && $leg === '') return ['ok' => false, 'error' => 'Para pasarla a legalizada hace falta la fecha de legalización.'];
+
+  if ($cambiaEstado) {
+    /* La misma regla de guardarOperacion (28/11/2026): una operación viva tiene que llevar su importe. Aquí no se puede poner. */
+    if (in_array($estado, OP_CON_IMPORTE, true) && num_($actual['total'] ?? '') <= 0) {
+      return ['ok' => false, 'error' => 'Esta operación todavía no tiene importe: tiene que ponérselo el comercial o dirección antes de moverla de fase.'];
+    }
+    /* La firma no se hace desde aquí (ver arriba). */
+    $firmadaYa = in_array($antes, OP_ESTADOS_VENDIDA, true) || txt_($actual['fecha_firma'] ?? '') !== '';
+    if (in_array($estado, OP_ESTADOS_VENDIDA, true) && !$firmadaYa) {
+      return ['ok' => false, 'error' => 'Esta operación no está firmada. La firma se marca con «Firmado según proyecto» en la ficha del cliente, que pone la fecha de firma y el calendario de cobros.'];
+    }
+  }
+
+  $cambios = [];
+  if ($cambiaEstado) $cambios['estado'] = $estado;
+  foreach ($fechas as $campo => $v) if (txt_($actual[$campo] ?? '') !== $v) $cambios[$campo] = $v;
+  $cambiado = array_keys($cambios);
+  if (!$cambios) {
+    return ['ok' => true, 'sin_cambios' => true, 'cambiado' => [],
+            'operacion' => esDireccionReal_($u) ? $actual : operacionSinDinero_($actual)];
+  }
+  $cambios = marcarFechaEstado_($actual, $cambios);
+  $cambios['modificado'] = ahora_(); $cambios['modificado_por'] = $u['id'];
+  $r = actualizar_('OPERACIONES', $actual['id'], $cambios);
+  if (!$r) return ['ok' => false, 'error' => 'Esa operación ya no existe.'];
+
+  /* Lo que arrastra un cambio de estado, igual que en guardarOperacion. Si solo cambian fechas, el cliente no se toca. */
+  if ($cambiaEstado) sincronizarEstadoCliente_($u, $r);
+  $detalle = $cambiaEstado ? $estado : '';
+  $soloFechas = array_values(array_diff($cambiado, ['estado']));
+  if ($soloFechas) $detalle = trim($detalle . ' · ' . implode(', ', array_map(fn($c) => $c . ' ' . $cambios[$c], $soloFechas)), ' ·');
+  registrar_($u, 'editar_operacion', 'OPERACIONES', $actual['id'], $detalle);
+  if (function_exists('cerrarAvisosImporte_')) cerrarAvisosImporte_($u, $r);
+
+  return ['ok' => true, 'cambiado' => $cambiado, 'estado_anterior' => $antes,
+          'operacion' => esDireccionReal_($u) ? $r : operacionSinDinero_($r)];
 }
 
 /** Suma los importes de la operación y reparte base e IVA. */

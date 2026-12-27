@@ -126,12 +126,17 @@ function accImportar_(array $u, array $p): array {
 
     $existente = $opsPorRef[normal_($ref)] ?? null;
     if ($existente) {
+      /* 27/12/2026: «fecha_estado». En un histórico no se sabe cuándo entró en la fase: se estima y se marca como aproximada. */
+      if (normal_($existente['estado'] ?? '') !== normal_($datos['estado']) || txt_($existente['fecha_estado'] ?? '') === '') {
+        [$datos['fecha_estado'], $datos['fecha_estado_aprox']] = fechaEstadoEstimada_($datos + ['modificado' => ahora_()]);
+      }
       actualizar_('OPERACIONES', $existente['id'], $datos);
       $refAOperacion[$ref] = $existente['id'];
       $cuenta['actualizados']++;
     } else {
       $datos['creado'] = txt_($o['creado'] ?? '') ?: (txt_($o['fecha_firma'] ?? '') ?: ahora_());
       $datos['creado_por'] = $u['id'];
+      [$datos['fecha_estado'], $datos['fecha_estado_aprox']] = fechaEstadoEstimada_($datos);
       $refAOperacion[$ref] = insertar_('OPERACIONES', $datos)['id'];
       $cuenta['operaciones']++;
     }

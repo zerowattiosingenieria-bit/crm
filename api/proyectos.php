@@ -189,6 +189,8 @@ const TIPOS_DOC = [
   'proyecto' => 'Proyecto (PDF)', 'proyecto_firmado' => 'Aceptación firmada', 'contrato' => 'Contrato', 'financiacion' => 'Financiación',
   'presupuesto_proveedor' => 'Presupuesto de proveedor', 'albaran' => 'Albarán', 'factura' => 'Factura',
   'factura_luz' => 'Factura de luz', 'factura_gas' => 'Factura de gas / gasóleo', 'dni' => 'DNI / NIE', 'ibi' => 'Recibo IBI',
+  /* 27/12/2026: los dos trámites municipales de la fotovoltaica (doctramite.php). «ibi» sigue siendo el recibo del cliente. */
+  'bonificacion_ibi' => 'Bonificación del IBI', 'icio' => 'ICIO bonificado',
   'catastro' => 'Catastro', 'cae' => 'CAE', 'wixer' => 'WIXER / compañía', 'plano' => 'Plano', 'distribucion_placas' => 'Distribución de placas',
   'ubicacion' => 'Ubicación (mapa)', 'foto_fachada' => 'Foto de fachada', 'foto_tejado' => 'Foto de tejado', 'foto_cuadro' => 'Foto de cuadro eléctrico',
   'foto_contador' => 'Foto de contador', 'foto_caldera' => 'Foto de caldera', 'foto_aerotermia' => 'Foto de aerotermia',
@@ -216,6 +218,9 @@ function tipoDocDetectado_(array $a): string {
   if ($hay(' albaran')) return 'albaran';
   if ($hay(' cae | caes |certificado de ahorro')) return 'cae';
   if ($hay(' wixer ')) return 'wixer';
+  /* 27/12/2026: antes que el recibo del IBI. Solo cuando el nombre lo dice claro. */
+  if ($hay('bonificacion (del |de )?ibi')) return 'bonificacion_ibi';
+  if ($hay(' icio ')) return 'icio';
   if ($hay(' ibi ')) return 'ibi';
   if ($hay('catastr')) return 'catastro';
   if ($hay(' dni | nie ')) return 'dni';
@@ -283,6 +288,70 @@ function accGuardarTipoArchivo_(array $u, array $p): array {
 /** La lista de tipos para el desplegable. */
 function accTiposDoc_(array $u, array $p): array {
   return ['ok' => true, 'tipos' => array_map(fn($k) => ['id' => $k, 'nombre' => TIPOS_DOC[$k]], array_keys(TIPOS_DOC))];
+}
+
+/**
+ * Archivos de clientes que nadie ha identificado todavía (27/12/2026, Nando, CRM nuevo: hasta hoy solo se veían
+ * cliente a cliente). Solo lee.
+ *
+ *   p: {limite? (200 por defecto, 1000 como mucho), clase? (solo esa clase), fotos? (false = sin imágenes)}
+ *
+ * - «Sin identificar» = lo mismo que enseña la ficha (sinDatos_): no tiene tipo guardado y por la clase, el nombre
+ *   y las notas tampoco se deduce ninguno; o alguien le quitó el tipo a mano («ninguno»). Los que se guardaron sin
+ *   tipo porque parecían un trámite y no los subió dirección llevan en «sugerencia» lo que parecen.
+ * - Quién: alcance «todo». Los de clase «direccion» solo salen para la dirección de verdad (veArchivo_).
+ * - No lleva miniaturas ni nada económico. El material de marketing (clases mk_…) no es documentación de cliente.
+ * - Del más reciente al más antiguo. «cuantos» es el recuento completo aunque la lista venga recortada.
+ */
+function accArchivosSinIdentificar_(array $u, array $p): array {
+  if ((permisos_($u)['alcance'] ?? '') !== 'todo') return ['ok' => false, 'error' => 'Esto lo lleva administración o dirección.'];
+  $limite = (int)num_($p['limite'] ?? 0);
+  if ($limite <= 0) $limite = 200;
+  $limite = min($limite, 1000);
+  $soloClase = normal_($p['clase'] ?? '');
+  $sinFotos = array_key_exists('fotos', $p) && ($p['fotos'] === false || in_array(normal_($p['fotos']), ['false', 'no', '0'], true));
+
+  $clientes = indexar_(leer_('CLIENTES'));
+  $usuarios = indexar_(leer_('USUARIOS'));
+  $cuentas = null;   // las cuentas de las apps (subcontratas, clientes) solo se leen si hace falta
+  $quienEs = function ($id) use ($usuarios, &$cuentas) {
+    $id = txt_($id);
+    if ($id === '') return '';
+    if (isset($usuarios[$id])) return txt_($usuarios[$id]['nombre'] ?? '');
+    if ($cuentas === null) $cuentas = isset(ESQUEMA['PORTAL_CUENTAS']) ? indexar_(leer_('PORTAL_CUENTAS')) : [];
+    $c = $cuentas[$id] ?? null;
+    return $c ? (txt_($c['empresa'] ?? '') ?: txt_($c['nombre'] ?? '') ?: txt_($c['usuario'] ?? '')) : '';
+  };
+
+  $filas = []; $porClase = [];
+  foreach (leer_('ARCHIVOS') as $a) {
+    $cid = txt_($a['cliente_id'] ?? '');
+    if ($cid === '' || !isset($clientes[$cid])) continue;
+    if (!veArchivo_($u, $a)) continue;
+    $clase = normal_($a['clase'] ?? '');
+    if (strpos($clase, 'mk_') === 0) continue;
+    $guardado = normal_($a['tipo_doc'] ?? '');
+    if (isset(TIPOS_DOC[$guardado])) continue;
+    $detectado = tipoDocDetectado_($a);
+    if ($guardado !== 'ninguno' && $detectado !== '') continue;          // la ficha ya lo enseña identificado
+    $esImagen = strpos(normal_($a['mime'] ?? ''), 'image/') === 0 || in_array($clase, ['foto', 'obra_foto', 'foto_antes'], true);
+    if ($sinFotos && $esImagen) continue;
+    if ($soloClase !== '' && $clase !== $soloClase) continue;
+    $porClase[$clase] = ($porClase[$clase] ?? 0) + 1;
+    $c = $clientes[$cid];
+    $filas[] = ['id' => $a['id'], 'cliente_id' => $cid, 'cliente' => txt_($c['nombre'] ?? ''),
+      'direccion' => trim(txt_($c['direccion'] ?? '') . (txt_($c['municipio'] ?? '') !== '' ? ', ' . txt_($c['municipio']) : '')),
+      'nombre' => txt_($a['nombre'] ?? ''), 'clase' => txt_($a['clase'] ?? ''), 'mime' => txt_($a['mime'] ?? ''), 'es_imagen' => $esImagen,
+      'subido' => txt_($a['subido'] ?? ''), 'subido_por' => txt_($a['subido_por'] ?? ''), 'subido_por_nombre' => $quienEs($a['subido_por'] ?? ''),
+      'notas' => trozo_(txt_($a['notas'] ?? ''), 0, 200), 'obra_id' => txt_($a['obra_id'] ?? ''),
+      'quitado_a_mano' => $guardado === 'ninguno',
+      'sugerencia' => $detectado, 'sugerencia_nombre' => TIPOS_DOC[$detectado] ?? ''];
+  }
+  usort($filas, fn($x, $y) => strcmp($y['subido'], $x['subido']) ?: strcmp(txt_($y['id']), txt_($x['id'])));
+  $cuantos = count($filas);
+  arsort($porClase);
+  return ['ok' => true, 'archivos' => array_slice($filas, 0, $limite), 'cuantos' => $cuantos, 'limite' => $limite,
+          'hay_mas' => $cuantos > $limite, 'por_clase' => $porClase];
 }
 
 /* ---------- acciones ---------- */

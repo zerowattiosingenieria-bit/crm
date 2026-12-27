@@ -81,7 +81,64 @@ function instalarEsquema_(): array {
       }
     }
   }
+  /* 27/12/2026: las operaciones que ya existían no tenían «fecha_estado»; se rellena una sola vez. */
+  try { $n = migrarFechaEstadoOperaciones_(); if ($n !== null) $hecho[] = "fecha_estado rellenada en $n operaciones"; }
+  catch (Throwable $e) { error_log('CRM fecha_estado: ' . $e->getMessage()); }
   return $hecho;
+}
+
+/* ---------- 27/12/2026 · fecha de entrada en la fase (OPERACIONES.fecha_estado) ---------- */
+
+/** ¿Es una fecha ISO de verdad (AAAA-MM-DD, con hora o sin ella)? Devuelve el día o ''. */
+function diaISO_($v): string {
+  $s = substr(trim((string)($v ?? '')), 0, 10);
+  if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $s, $m)) return '';
+  return checkdate((int)$m[2], (int)$m[3], (int)$m[1]) ? $s : '';
+}
+
+/**
+ * La mejor fecha que hay para «cuándo entró en esta fase» en una operación que no la tiene apuntada.
+ * Devuelve [fecha, aprox]: aprox = '' si sale de la fecha propia de la fase (propuesta, firma, instalación,
+ * legalización) y 'si' si hay que tirar de «modificado» o «creado», que solo dicen «como muy tarde / como muy pronto».
+ */
+function fechaEstadoEstimada_(array $op): array {
+  $hoy = hoyISO_();
+  $propia = ['propuesta' => 'fecha_propuesta', 'firmada' => 'fecha_firma', 'instalada' => 'fecha_instalacion', 'legalizada' => 'fecha_legalizacion'];
+  $campo = $propia[normal_($op['estado'] ?? '')] ?? '';
+  if ($campo !== '') {
+    $f = diaISO_($op[$campo] ?? '');
+    if ($f !== '' && strcmp($f, $hoy) <= 0) return [$f, ''];
+  }
+  foreach (['modificado', 'creado'] as $c) {
+    $v = trim((string)($op[$c] ?? ''));
+    $f = diaISO_($v);
+    if ($f !== '' && strcmp($f, $hoy) <= 0) return [preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $v) ? $v : $f, 'si'];
+  }
+  return ['', ''];
+}
+
+/**
+ * Rellena «fecha_estado» en las operaciones que no la tienen. Solo toca esas dos columnas nuevas y solo en filas
+ * donde están vacías; se hace una vez (propiedad MIGR_OP_FECHA_ESTADO) y se puede forzar para repasar las vacías.
+ * Devuelve cuántas ha rellenado, o null si ya estaba hecho.
+ */
+function migrarFechaEstadoOperaciones_(bool $forzar = false): ?int {
+  if (!$forzar && (prop_('MIGR_OP_FECHA_ESTADO') ?? '') !== '') return null;
+  $db = db_();
+  $t = tablaSql_('OPERACIONES');
+  $filas = $db->query("SELECT `_n`, `estado`, `fecha_propuesta`, `fecha_firma`, `fecha_instalacion`, `fecha_legalizacion`, `modificado`, `creado`
+                       FROM `$t` WHERE `fecha_estado` IS NULL OR `fecha_estado` = ''")->fetchAll();
+  $st = $db->prepare("UPDATE `$t` SET `fecha_estado` = ?, `fecha_estado_aprox` = ? WHERE `_n` = ? AND (`fecha_estado` IS NULL OR `fecha_estado` = '')");
+  $n = 0;
+  foreach ($filas as $f) {
+    [$fecha, $aprox] = fechaEstadoEstimada_($f);
+    if ($fecha === '') continue;
+    $st->execute([$fecha, $aprox, (int)$f['_n']]);
+    $n++;
+  }
+  olvidarTabla_('OPERACIONES');
+  setProp_('MIGR_OP_FECHA_ESTADO', ahora_() . ' · ' . $n);
+  return $n;
 }
 
 /** Ajusta los contadores SEQ_* al mayor id que haya en cada tabla (tras importar). */

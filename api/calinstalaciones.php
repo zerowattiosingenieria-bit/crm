@@ -131,6 +131,8 @@ function accCalendarioInstalaciones_(array $u, array $p): array {
       'referencia' => txt_($op['referencia']), 'estado' => normal_($op['estado']), 'tipo' => function_exists('portalTipoOp_') ? portalTipoOp_($op) : txt_($op['tipo']),
       'comercial' => $usuarios[(string)$op['comercial_id']] ?? '', 'firma' => txt_($op['fecha_firma']), 'prevista' => $prev,
       'instalada' => txt_($op['fecha_instalacion']), 'legalizada' => txt_($op['fecha_legalizacion']), 'sin_instalador' => $faltan,
+      /* 27/12/2026: cuándo entró en la fase actual («aprox» = 'si' si es una estimación). Campos nuevos; no son dinero. */
+      'fecha_estado' => txt_($op['fecha_estado'] ?? ''), 'fecha_estado_aprox' => txt_($op['fecha_estado_aprox'] ?? ''),
       'equipos' => function_exists('portalEquiposOp_') ? portalEquiposOp_($op, '') : [], 'obras' => $resObras, 'visitas' => []
     ];
   }

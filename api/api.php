@@ -28,6 +28,8 @@ function acciones_(): array {
     'guardarCliente' => 'accGuardarCliente_',
     'borrarCliente' => 'accBorrarCliente_',
     'guardarOperacion' => 'accGuardarOperacion_',
+    /* 27/12/2026 (CRM nuevo, administración): mover de fase sin importes; archivos de clientes sin identificar */
+    'cambiarEstadoOperacion' => 'accCambiarEstadoOperacion_', 'archivosSinIdentificar' => 'accArchivosSinIdentificar_',
     'borrarOperacion' => 'accBorrarOperacion_',
     'guardarSeguimiento' => 'accGuardarSeguimiento_',
     'guardarCaptacion' => 'accGuardarCaptacion_',

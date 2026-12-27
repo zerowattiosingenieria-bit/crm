@@ -27,6 +27,14 @@ const DOCS_TRAMITE = [
   'factura_luz'  => ['factura_luz', 'Factura eléctrica', 'ambos', 'firmada', 1, 'cliente', '💡'],
   'financiacion' => ['financiacion', 'Contrato de financiación', 'financiado', 'firmada', 1, 'cliente', '🏦'],
   'cee_antes'    => ['certificado_energetico', 'Certificado energético (antes)', 'ambos', 'firmada', 1, 'tramite', '📊'],
+  /* 27/12/2026 (Nando): IBI e ICIO como trámites; los gestiona Zero Wattios en casi todas las instalaciones residenciales.
+     Los dos son bonificaciones municipales por energía SOLAR (Ley de Haciendas Locales: art. 103.2.b, ICIO hasta el 95 %;
+     art. 74.5, IBI hasta el 50 %), así que van con la fotovoltaica y no con la aerotermia sola.
+     - ICIO: se liquida con la licencia o declaración responsable de la obra, antes de instalar → se pide desde la firma.
+     - IBI: se solicita con la instalación terminada y legalizada (CIE, registro, factura) → se pide al estar instalada.
+     Llevan su propio tipo de documento: «ibi» (el recibo del IBI que aporta el cliente) sigue siendo otra cosa.
+     Donde el ayuntamiento no los bonifica o el cliente no los quiere: botón «No hace falta» (DOCT_OPCIONALES). */
+  'icio'         => ['icio', 'ICIO bonificado (95 %)', 'fv', 'firmada', 1, 'tramite', '🏛️'],
   'cie'          => ['cie', 'CIE / boletín eléctrico', 'fv', 'instalada', 1, 'tramite', '⚡'],
   'memoria'      => ['memoria_tecnica', 'Memoria técnica', 'fv', 'instalada', 1, 'tramite', '📐'],
   'registro'     => ['registro_autoconsumo', 'Registro de autoconsumo', 'fv', 'instalada', 1, 'tramite', '🗂️'],
@@ -36,13 +44,16 @@ const DOCS_TRAMITE = [
   'cae'          => ['cae', 'CAE · convenio de cesión de ahorros', 'aero', 'instalada', 1, 'tramite', '♻️'],
   'cae2'         => ['cae', 'CAE · certificado de ahorro', 'aero', 'instalada', 2, 'tramite', '♻️'],
   'wixer'        => ['wixer', 'Cambio de compañía (WIXER)', 'fv', 'instalada', 1, 'tramite', '🔌'],
+  'ibi'          => ['bonificacion_ibi', 'Bonificación del IBI (documentación)', 'fv', 'instalada', 1, 'tramite', '🏠'],
   'cee_despues'  => ['certificado_energetico', 'Certificado energético (después)', 'ambos', 'instalada', 2, 'tramite', '📈'],
 ];
 /* 03/12/2026 (Nando): «hay veces que no hay que hacer lo de WIXER o los CAEs: un botón para decir que ese cliente no hace falta». */
-const DOCT_OPCIONALES = ['cae' => 'CAE', 'wixer' => 'WIXER'];
+/* 27/12/2026: también el ICIO y la bonificación del IBI (no todos los ayuntamientos los dan ni todas las obras los llevan). */
+const DOCT_OPCIONALES = ['cae' => 'CAE', 'wixer' => 'WIXER', 'icio' => 'ICIO', 'bonificacion_ibi' => 'Bonificación del IBI'];
 function noHaceFalta_(string $que, $clienteId): bool { return normal_(prop_('NOHACE_' . strtoupper($que) . '_' . txt_($clienteId)) ?? '') === 'si'; }
 /** El expediente de CAE o WIXER ya terminado cuenta como hecho aunque no haya archivo. */
 function tramiteHecho_(string $que, $clienteId): bool {
+  if ($que !== 'cae' && $que !== 'wixer') return false;   // 27/12/2026: IBI e ICIO no tienen expediente en TRAMITES
   $fin = $que === 'cae' ? ['cobrado', 'presentado'] : ['pte_facturar', 'finalizado'];
   foreach (leer_('TRAMITES') as $t) if (mismo_($t['cliente_id'], $clienteId) && normal_($t['tipo']) === $que && in_array(normal_($t['estado']), $fin, true)) return true;
   return false;
@@ -154,7 +165,7 @@ function accNoHaceFaltaTramite_(array $u, array $p): array {
   $v = clienteVisible_($u, $p['cliente_id'] ?? '');
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $que = normal_($p['que'] ?? '');
-  if (!isset(DOCT_OPCIONALES[$que])) return ['ok' => false, 'error' => 'Solo vale para CAE o WIXER.'];
+  if (!isset(DOCT_OPCIONALES[$que])) return ['ok' => false, 'error' => 'Solo vale para CAE, WIXER, ICIO o la bonificación del IBI.'];
   $no = !empty($p['no_hace_falta']);
   setProp_('NOHACE_' . strtoupper($que) . '_' . $v['cliente']['id'], $no ? 'si' : '');
   registrar_($u, 'no_hace_falta_' . $que, 'CLIENTES', $v['cliente']['id'], txt_($v['cliente']['nombre']) . ' · ' . DOCT_OPCIONALES[$que] . ($no ? ': no hace falta' : ': sí hace falta'));

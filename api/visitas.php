@@ -291,6 +291,7 @@ function ponerEstadoVisita_(array $u, array $cap, array $cli, string $estado, st
     $c = ['estado' => $estado, 'modificado' => ahora_(), 'modificado_por' => $u['id']];
     if ($estado === 'cancelada' && $motivo !== '' && txt_($op['motivo_perdida'] ?? '') === '') $c['motivo_perdida'] = trozo_($motivo, 0, 300);
     if ($estado === 'firmada' && txt_($op['fecha_firma'] ?? '') === '') $c['fecha_firma'] = hoyISO_();
+    if (function_exists('marcarFechaEstado_')) $c = marcarFechaEstado_($op, $c);   // 27/12/2026: cuándo entra en la fase
     $r = actualizar_('OPERACIONES', $op['id'], $c);
     if (function_exists('sincronizarEstadoCliente_')) sincronizarEstadoCliente_($u, $r);
     registrar_($u, 'editar_operacion', 'OPERACIONES', $op['id'], $estado);

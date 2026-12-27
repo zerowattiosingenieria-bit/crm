@@ -39,6 +39,8 @@ function migrarVolcado_(array $volcado, bool $vaciar = false): array {
   }
   $out['secuencias'] = ajustarSecuencias_();
   olvidarTodo_();
+  /* 27/12/2026: un volcado anterior a «fecha_estado» trae las operaciones sin ella; se estima (solo las vacías). */
+  try { $out['fecha_estado'] = migrarFechaEstadoOperaciones_(true) . ' operaciones'; } catch (Throwable $e) { $out['fecha_estado'] = 'error: ' . $e->getMessage(); }
   return $out;
 }
 

@@ -216,6 +216,8 @@ function accRestaurarCopia_(array $u, array $p): array {
     } catch (Throwable $e) { $db->rollBack(); throw $e; }
   }, 120);
   olvidarTodo_();
+  /* 27/12/2026: una copia anterior a «fecha_estado» trae las operaciones sin ella; se vuelve a estimar (solo las vacías). */
+  if (function_exists('migrarFechaEstadoOperaciones_')) { try { migrarFechaEstadoOperaciones_(true); } catch (Throwable $e) { error_log('CRM fecha_estado: ' . $e->getMessage()); } }
   registrar_($u, 'copia_restaurada', 'BACKUP', txt_($copia['generado'] ?? ''),
     count($hechas) . ' tablas, ' . array_sum($hechas) . ' filas. Copia previa: ' . txt_($antes['archivos'][0]['nombre'] ?? ''));
   return ['ok' => true, 'generada' => txt_($copia['generado'] ?? ''), 'tablas' => count($hechas),

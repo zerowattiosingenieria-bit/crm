@@ -54,7 +54,8 @@ function accFirmarSegunProyecto_(array $u, array $p): array {
     if (count(array_filter($cobros, fn($c) => txt_($c['fecha_cobro'] ?? '') !== ''))) {
       return ['ok' => false, 'error' => 'Ya hay dinero cobrado de esta operación: pide a dirección que lo revise.'];
     }
-    $r = actualizar_('OPERACIONES', $op['id'], ['estado' => 'propuesta', 'fecha_firma' => '', 'modificado' => ahora_(), 'modificado_por' => $u['id']]);
+    /* 27/12/2026: «fecha_estado» (cuándo entra en la fase) la pone marcarFechaEstado_ en todos los cambios de estado. */
+    $r = actualizar_('OPERACIONES', $op['id'], marcarFechaEstado_($op, ['estado' => 'propuesta', 'fecha_firma' => '', 'modificado' => ahora_(), 'modificado_por' => $u['id']]));
     /* Fuera los cobros que creó la firma (sin cobrar). */
     foreach ($cobros as $c) if (txt_($c['notas'] ?? '') === 'Creado al marcar la firma según proyecto.' && txt_($c['fecha_cobro'] ?? '') === '') borrar_('COBROS', $c['id']);
     sincronizarEstadoCliente_($u, $r);
@@ -78,7 +79,7 @@ function accFirmarSegunProyecto_(array $u, array $p): array {
   $cambios = ['estado' => 'firmada', 'fecha_firma' => $fecha, 'fecha_contrato' => txt_($op['fecha_contrato'] ?? '') ?: $fecha,
     'forma_pago' => $forma, 'modificado' => ahora_(), 'modificado_por' => $u['id']];
   if (txt_($p['nota'] ?? '') !== '') $cambios['observaciones'] = trim(txt_($op['observaciones'] ?? '') . ' · Firma: ' . mb_substr(txt_($p['nota']), 0, 200));
-  $r = actualizar_('OPERACIONES', $op['id'], $cambios);
+  $r = actualizar_('OPERACIONES', $op['id'], marcarFechaEstado_($op, $cambios));
   sincronizarEstadoCliente_($u, $r);
 
   /* Cobros 50 % / 50 % si todavía no hay calendario. */
