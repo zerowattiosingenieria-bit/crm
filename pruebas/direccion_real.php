@@ -74,5 +74,15 @@ $ok(portalCorreo_('prueba@ejemplo.test', 'Asunto', 'Título', '<p>x</p>', ['tipo
 $ret = array_filter(leer_('LOG'), fn($l) => ($l['accion'] ?? '') === 'portal_correo_pausado');
 $ok(count($ret) >= 2, 'los correos retenidos quedan en el registro');
 
+echo "Vacaciones\n";
+$vac = insertar_('VACACIONES', ['usuario_id' => 'U-000106', 'desde' => '2027-03-01', 'hasta' => '2027-03-03', 'estado' => 'pendiente', 'anio' => '2027']);
+$r = accResolverVacaciones_($adm, ['id' => $vac['id'], 'estado' => 'aprobada']);
+$ok(empty($r['ok']), 'la administrativa no aprueba vacaciones');
+$r = accCancelarVacaciones_($adm, ['id' => $vac['id']]);
+$ok(empty($r['ok']), 'ni cancela las de otro');
+$r = accResolverVacaciones_($ruben, ['id' => $vac['id'], 'estado' => 'aprobada']);
+$ok(!empty($r['ok']), 'Rubén sí las aprueba');
+$ok(empty(accVacaciones_($adm, [])['puede_aprobar']) && !empty(accVacaciones_($nando, [])['puede_aprobar']), 'puede_aprobar: no para administración, sí para Nando');
+
 echo $fallos ? "\n$fallos FALLOS\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

@@ -75,7 +75,7 @@ function accVacaciones_(array $u, array $p): array {
 
   return ['ok' => true, 'anio' => $anio, 'vacaciones' => $todas, 'saldos' => array_values($saldos),
           'festivos' => festivos_(), 'derecho' => diasVacacionesAnio_(),
-          'puede_aprobar' => !empty($per['nominasAjenas'])];
+          'puede_aprobar' => !empty($per['nominasAjenas']) && apruebaVacaciones_($u)];
 }
 
 /** Pedir días. Cualquiera puede pedir los suyos. */
@@ -137,8 +137,13 @@ function accSolicitarVacaciones_(array $u, array $p): array {
 }
 
 /** Aprobar o denegar. Solo dirección. */
+/* 27/12/2026, Nando: «las vacaciones solo las aprobamos yo y Rubén» (Nando y Fernando son la misma persona). */
+const APRUEBAN_VACACIONES = ['U-000002', 'U-000003', 'U-000004'];
+function apruebaVacaciones_(array $u): bool { return in_array(txt_($u['id'] ?? ''), APRUEBAN_VACACIONES, true); }
+
 function accResolverVacaciones_(array $u, array $p): array {
   exigir_($u, 'nominasAjenas');
+  if (!apruebaVacaciones_($u)) return ['ok' => false, 'error' => 'Las vacaciones solo las aprueban Nando y Rubén.'];
   $estado = normal_($p['estado'] ?? '');
   if (!in_array($estado, ['aprobada', 'denegada'], true)) return ['ok' => false, 'error' => 'Estado no válido.'];
   $v = buscar1_('VACACIONES', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
@@ -161,7 +166,7 @@ function accResolverVacaciones_(array $u, array $p): array {
 function accCancelarVacaciones_(array $u, array $p): array {
   $v = buscar1_('VACACIONES', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
   if (!$v) return ['ok' => false, 'error' => 'Esa solicitud ya no existe.'];
-  if (!mismo_($v['usuario_id'], $u['id']) && empty(permisos_($u)['nominasAjenas'])) {
+  if (!mismo_($v['usuario_id'], $u['id']) && (empty(permisos_($u)['nominasAjenas']) || !apruebaVacaciones_($u))) {
     return ['ok' => false, 'error' => 'Esa solicitud no es tuya.'];
   }
   $r = actualizar_('VACACIONES', $v['id'], ['estado' => 'cancelada', 'resuelta_por' => $u['id'],
