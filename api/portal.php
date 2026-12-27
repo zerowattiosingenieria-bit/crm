@@ -50,6 +50,9 @@ const PORTAL_VE_CLIENTE = ['obra_foto', 'legalizacion', 'certificado', 'manual',
 const PORTAL_VE_CONTRATA = ['foto', 'foto_antes', 'documento_instalador'];
 /* Clases que NUNCA salen del CRM (ni al instalador ni al cliente), aunque alguien las marque. */
 const PORTAL_NUNCA_FUERA = ['proyecto', 'direccion', 'dni'];
+/* 27/12/2026, Nando: «los proveedores nunca los datos económicos o proyecto completo». Aunque un archivo esté ligado a su obra,
+   el instalador solo ve estas clases (nunca contratos, facturas, documentos para el cliente ni aceptaciones). */
+const PORTAL_CONTRATA_OBRA = ['obra_foto', 'foto', 'foto_antes', 'documento_instalador', 'documento_obra', 'legalizacion', 'certificado', 'manual', 'garantia', 'distribucion_placas'];
 /* 01/12/2026 (Nando): lo que SÍ ve el instalador de fotovoltaica: la distribución de las placas. Nunca el cliente. */
 const PORTAL_VE_FV = ['distribucion_placas'];
 const PORTAL_NUNCA_CLIENTE = ['proyecto', 'direccion', 'dni', 'distribucion_placas'];
@@ -330,7 +333,8 @@ function portalInicioCliente_(array $c): array {
       'pasos' => portalPasosCliente_($op, $susObras),
       'fecha_firma' => txt_($op['fecha_firma']), 'fecha_prevista' => portalFechaPrevista_($op, $susObras),
       'fecha_instalacion' => txt_($op['fecha_instalacion']), 'fecha_legalizacion' => txt_($op['fecha_legalizacion']),
-      'total' => num_($op['total']), 'forma_pago' => txt_($op['forma_pago']),
+      /* 27/12/2026: la forma de pago es texto libre (puede llevar el TIN): al cliente no sale. */
+      'total' => num_($op['total']), 'forma_pago' => '',
       'equipos' => array_map(fn($e) => ['equipo' => $e['equipo'], 'detalle' => $e['detalle'], 'cantidad' => $e['cantidad']], portalEquiposOp_($op, '')),
       'progreso' => count($susObras) ? (int)round(array_sum(array_map(fn($o) => num_($o['progreso']), $susObras)) / count($susObras)) : 0,
       'obras' => array_map(fn($o) => ['id' => $o['id'], 'especialidad' => $o['especialidad'], 'estado' => normal_($o['estado']),
@@ -354,7 +358,7 @@ function portalInicioCliente_(array $c): array {
   usort($archivos, fn($a, $b) => strcmp(txt_($b['subido']), txt_($a['subido'])));
   $facturas = array_values(array_filter(leer_('FACTURAS'), fn($f) => mismo_($f['cliente_id'], $c['cliente_id']) && normal_($f['estado']) !== 'rectificada'));
   usort($facturas, fn($a, $b) => strcmp(txt_($b['fecha_emision']), txt_($a['fecha_emision'])));
-  $tickets = filtrar_('TICKETS', fn($t) => mismo_($t['cliente_id'], $c['cliente_id']) && normal_($t['origen']) === 'cliente');
+  /* (Los tickets del cliente ya no se le devuelven: ver más abajo.) */
 
   return [
     'cliente' => ['nombre' => txt_($cli['nombre'] ?? ''), 'direccion' => txt_($cli['direccion'] ?? ''), 'municipio' => txt_($cli['municipio'] ?? ''),
@@ -366,7 +370,8 @@ function portalInicioCliente_(array $c): array {
     'manuales' => portalManuales_($ops),
     'facturas' => array_map(fn($f) => ['id' => $f['id'], 'numero' => $f['numero'], 'fecha' => $f['fecha_emision'], 'concepto' => $f['concepto'],
       'total' => num_($f['total']), 'estado' => normal_($f['estado']), 'descargable' => portalIdDrive_($f['url'] ?? '') !== ''], $facturas),
-    'tickets' => array_map(fn($t) => portalTicketPublico_($t, 'cliente'), portalOrdenTickets_($tickets))
+    /* 27/12/2026, Nando: «Los clientes nunca verán las incidencias». Sus avisos llegan a Zero Wattios, pero no se le devuelven. */
+    'tickets' => []
   ] + (function_exists('portalExtrasCliente_') ? portalExtrasCliente_($c, $ops) : []);
 }
 
@@ -584,7 +589,7 @@ function portalObraCompleta_(array $o, string $para): array {
   $archivos = array_values(array_filter(leer_('ARCHIVOS'), function ($a) use ($o, $para) {
     if (!mismo_($a['cliente_id'], $o['cliente_id'])) return false;
     if ($para !== 'zw' && in_array(normal_($a['clase'] ?? ''), PORTAL_NUNCA_FUERA, true)) return false;
-    if (mismo_($a['obra_id'] ?? '', $o['id'])) return true;
+    if (mismo_($a['obra_id'] ?? '', $o['id'])) return $para === 'zw' || in_array(normal_($a['clase'] ?? ''), PORTAL_CONTRATA_OBRA, true);
     if ($para === 'zw') return txt_($a['obra_id'] ?? '') === '' && normal_($a['clase']) !== 'direccion';
     if (in_array(normal_($a['clase']), PORTAL_VE_FV, true)) return normal_($o['especialidad'] ?? '') === 'fotovoltaica';
     return in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true);
@@ -889,7 +894,7 @@ function portalPuedeVerArchivo_(array $c, array $a): bool {
   if (in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true) && buscar1_('VISITAS_INSTALADOR', fn($v) => mismo_($v['contrata_id'], $c['id']) &&
       mismo_($v['cliente_id'], $a['cliente_id']) && normal_($v['estado']) !== 'cancelada' && strcmp(txt_($v['fecha']), sumarDias_(hoyISO_(), -30)) >= 0)) return true;
   foreach (filtrar_('OBRAS', fn($o) => mismo_($o['contrata_id'], $c['id']) && normal_($o['estado']) !== 'cancelada') as $o) {
-    if (mismo_($a['obra_id'] ?? '', $o['id'])) return true;
+    if (mismo_($a['obra_id'] ?? '', $o['id']) && in_array(normal_($a['clase'] ?? ''), PORTAL_CONTRATA_OBRA, true)) return true;
     if (mismo_($a['cliente_id'], $o['cliente_id']) && in_array(normal_($a['clase']), PORTAL_VE_CONTRATA, true)) return true;
     if (mismo_($a['cliente_id'], $o['cliente_id']) && in_array(normal_($a['clase']), PORTAL_VE_FV, true) && normal_($o['especialidad'] ?? '') === 'fotovoltaica') return true;
   }
@@ -949,15 +954,19 @@ function portalTicket_(array $c, array $p): array {
     portalCorreo_(txt_($c['email']), 'Hemos recibido tu consulta · Zero Wattios', 'Hemos recibido tu consulta',
       '<p>Hola ' . htmlspecialchars(primerNombre_($c['nombre'])) . ',</p><p>Hemos recibido tu consulta «<b>' . htmlspecialchars($titulo) . '</b>». ' .
       'Te responderemos ' . ($hResp <= 4 ? 'en menos de ' . $hResp . ' horas' : 'en menos de ' . ($hResp >= 48 ? ($hResp / 24) . ' días' : $hResp . ' horas')) . '.</p>' .
-      '<p>Puedes seguirla en tu área de cliente, en «Ayuda».</p>', $c);
+      '<p>Te llamaremos para verlo contigo.</p>', $c);
   }
   registrar_(portalQuien_($c), 'portal_ticket', 'TICKETS', $t['id'], $prio . ' · ' . $titulo);
-  return ['ok' => true, 'ticket' => portalTicketPublico_($t, $esCliente ? 'cliente' : 'contrata')];
+  /* Al cliente no se le devuelve el ticket (nunca ve incidencias): solo el acuse. */
+  if ($esCliente) return ['ok' => true];
+  return ['ok' => true, 'ticket' => portalTicketPublico_($t, 'contrata')];
 }
 
 function portalMensaje_(array $c, array $p): array {
   $t = buscar1_('TICKETS', fn($x) => mismo_($x['id'], $p['ticket_id'] ?? ''));
   $esCliente = normal_($c['tipo']) === 'cliente';
+  /* 27/12/2026: el cliente no conversa en tickets (nunca ve incidencias). */
+  if ($esCliente) return ['ok' => false, 'error' => 'Para cualquier cosa, llámanos y lo vemos contigo.'];
   if (!$t || ($esCliente ? !(mismo_($t['cliente_id'], $c['cliente_id']) && normal_($t['origen']) === 'cliente') : !mismo_($t['contrata_id'], $c['id']))) {
     return ['ok' => false, 'error' => 'Ese ticket no es tuyo.'];
   }
@@ -1385,7 +1394,8 @@ function accResponderTicketPortal_(array $u, array $p): array {
       'resuelta' => ahora_(), 'resuelta_por' => $u['id'], 'modificado' => ahora_(), 'modificado_por' => $u['id']]);
   }
   /* El cliente se entera por correo de la respuesta y de la resolución. */
-  if (normal_($t2['origen']) === 'cliente' && !$interno && ($texto !== '' || in_array($cambios['estado'] ?? '', ['resuelto', 'cerrado'], true)) && $para !== 'contrata') {
+  /* 27/12/2026, Nando: «Los clientes nunca verán las incidencias»: ya no se le manda la respuesta por correo; se le llama. */
+  if (false && normal_($t2['origen']) === 'cliente' && !$interno && ($texto !== '' || in_array($cambios['estado'] ?? '', ['resuelto', 'cerrado'], true)) && $para !== 'contrata') {
     $c = buscar1_('PORTAL_CUENTAS', fn($x) => mismo_($x['id'], $t2['cuenta_id']));
     if ($c) {
       $resuelto = in_array($cambios['estado'] ?? '', ['resuelto', 'cerrado'], true);

@@ -811,8 +811,9 @@
       try {
         const r = await pedir('portalTicket', {titulo: titulo.value, detalle: detalle.value, prioridad: prio, obra_id: obraSel});
         if (!r.ok) return toast(r.error, 'error');
-        cerrar(); toast(ES_CLIENTE ? 'Recibido. Te responderemos pronto.' : 'Ticket enviado', 'ok');
-        await refrescar(); ir((ES_CLIENTE ? 'ayuda/' : 'tickets/') + encodeURIComponent(r.ticket.id));
+        cerrar(); toast(ES_CLIENTE ? 'Recibido. Te llamaremos.' : 'Ticket enviado', 'ok');
+        /* 27/12/2026: al cliente ya no se le devuelve el ticket (nunca ve incidencias). */
+        await refrescar(); ir(r.ticket ? (ES_CLIENTE ? 'ayuda/' : 'tickets/') + encodeURIComponent(r.ticket.id) : (ES_CLIENTE ? 'ayuda' : 'tickets'));
       } catch (er) { toast(er.message, 'error'); } finally { b.disabled = false; }
     }}, h('div.campo', h('span', '¿Cómo de urgente es?'), opciones), plazo, selObra,
       h('label.campo', h('span', 'En pocas palabras'), titulo), h('label.campo', h('span', 'Detalle'), detalle), b);
