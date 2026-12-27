@@ -35,7 +35,8 @@ $usuario = function ($id, $nombre, $rol, $area = '') {
   return $tk;
 };
 /* Ids altos a propósito: los U-000001…4 tienen permisos especiales por id (config.php). */
-$DIR = $usuario('U-000101', 'Direccion', 'admin');
+/* 27/12/2026: lo contable es solo de la dirección de verdad (esDireccionReal_); un superadmin lo es siempre. */
+$DIR = $usuario('U-000101', 'Direccion', 'superadmin');
 $COM = $usuario('U-000102', 'Comercialuno', 'comercial');
 $COM2 = $usuario('U-000103', 'Comercialdos', 'comercial');
 $CAP = $usuario('U-000104', 'Captadoruno', 'captador');

@@ -378,6 +378,12 @@ function permisos_(array $u): array {
   $base = PERMISOS[(string)($u['rol'] ?? '')] ?? PERMISOS['captador'];
   $o = [];
   foreach ($base as $k => $v) $o[$k] = $v;
+  /* Ver las vacaciones de los demás no es dinero: se queda como estaba (antes iba con nominasAjenas). */
+  $o['vacacionesAjenas'] = !empty($o['nominasAjenas']);
+  /* 27/12/2026, Nando («Sí, solo dirección»): lo contable y financiero (finanzas, banco, contabilidad, cobros,
+     facturas, gastos, avisos de dinero) y las nóminas de los demás, solo la dirección de verdad. Un admin que no
+     sea dirección (p. ej. administración) se queda sin ello. Los agentes automáticos (rol agente) no cambian. */
+  if (normal_($u['rol'] ?? '') === 'admin' && !esDireccionReal_($u)) { $o['finanzas'] = false; $o['nominasAjenas'] = false; }
   /* El directorio no va por rol sino por lista de personas. */
   $o['directorio'] = veDirectorio_($u);
   /* Los Gantt, solo las personas de GANTT_USUARIOS (config.php). */

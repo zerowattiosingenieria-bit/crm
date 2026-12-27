@@ -41,7 +41,7 @@ function accVacaciones_(array $u, array $p): array {
   $per = permisos_($u);
   $anio = txt_($p['anio'] ?? '') ?: substr(hoyISO_(), 0, 4);
   $todas = filtrar_('VACACIONES', fn($v) => txt_($v['anio']) === $anio);
-  if (empty($per['nominasAjenas'])) {
+  if (empty($per['vacacionesAjenas'])) {
     $todas = array_values(array_filter($todas, fn($v) => mismo_($v['usuario_id'], $u['id'])));
   } elseif (txt_($p['usuario_id'] ?? '') !== '') {
     $todas = array_values(array_filter($todas, fn($v) => mismo_($v['usuario_id'], $p['usuario_id'])));
@@ -49,7 +49,7 @@ function accVacaciones_(array $u, array $p): array {
   $todas = ordenar_($todas, fn($a, $b) => comparar_($a['desde'], $b['desde']));
 
   /* Saldo de cada persona visible. */
-  $gente = !empty($per['nominasAjenas'])
+  $gente = !empty($per['vacacionesAjenas'])
     ? filtrar_('USUARIOS', fn($x) => normal_($x['activo']) === 'si')
     : [$u];
   $hoy = hoyISO_();
@@ -75,7 +75,7 @@ function accVacaciones_(array $u, array $p): array {
 
   return ['ok' => true, 'anio' => $anio, 'vacaciones' => $todas, 'saldos' => array_values($saldos),
           'festivos' => festivos_(), 'derecho' => diasVacacionesAnio_(),
-          'puede_aprobar' => !empty($per['nominasAjenas']) && apruebaVacaciones_($u)];
+          'puede_aprobar' => !empty($per['vacacionesAjenas']) && apruebaVacaciones_($u)];
 }
 
 /** Pedir días. Cualquiera puede pedir los suyos. */
@@ -87,7 +87,7 @@ function accSolicitarVacaciones_(array $u, array $p): array {
   if (strcmp($hasta, $desde) < 0) return ['ok' => false, 'error' => 'La fecha de vuelta es anterior a la de salida.'];
 
   /* Dirección puede pedir en nombre de alguien; el resto, solo para sí. */
-  $objetivoId = (!empty(permisos_($u)['nominasAjenas']) && txt_($p['usuario_id'] ?? '') !== '') ? txt_($p['usuario_id']) : $u['id'];
+  $objetivoId = (!empty(permisos_($u)['vacacionesAjenas']) && txt_($p['usuario_id'] ?? '') !== '') ? txt_($p['usuario_id']) : $u['id'];
   $anio = substr($desde, 0, 4);
   /* 15/12/2026 (Nando): se pueden pedir las del año que viene (y no más allá).
      Un periodo que cruza de año (p. ej. 28/12 al 8/1) se parte en dos, una petición por año. */
@@ -143,7 +143,7 @@ const APRUEBAN_VACACIONES = ['U-000001', 'U-000002', 'U-000003', 'U-000004'];
 function apruebaVacaciones_(array $u): bool { return normal_($u['rol'] ?? '') === 'superadmin' || in_array(txt_($u['id'] ?? ''), APRUEBAN_VACACIONES, true); }
 
 function accResolverVacaciones_(array $u, array $p): array {
-  exigir_($u, 'nominasAjenas');
+  exigir_($u, 'vacacionesAjenas');
   if (!apruebaVacaciones_($u)) return ['ok' => false, 'error' => 'Las vacaciones solo las aprueban Nando y Rubén.'];
   $estado = normal_($p['estado'] ?? '');
   if (!in_array($estado, ['aprobada', 'denegada'], true)) return ['ok' => false, 'error' => 'Estado no válido.'];
@@ -167,7 +167,7 @@ function accResolverVacaciones_(array $u, array $p): array {
 function accCancelarVacaciones_(array $u, array $p): array {
   $v = buscar1_('VACACIONES', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
   if (!$v) return ['ok' => false, 'error' => 'Esa solicitud ya no existe.'];
-  if (!mismo_($v['usuario_id'], $u['id']) && (empty(permisos_($u)['nominasAjenas']) || !apruebaVacaciones_($u))) {
+  if (!mismo_($v['usuario_id'], $u['id']) && (empty(permisos_($u)['vacacionesAjenas']) || !apruebaVacaciones_($u))) {
     return ['ok' => false, 'error' => 'Esa solicitud no es tuya.'];
   }
   $r = actualizar_('VACACIONES', $v['id'], ['estado' => 'cancelada', 'resuelta_por' => $u['id'],
