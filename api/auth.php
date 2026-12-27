@@ -415,7 +415,8 @@ function exigir_(array $u, string $permiso): void {
 function configVisible_(array $u): array {
   $c = config_();
   if (!empty(permisos_($u)['finanzas'])) return $c;
-  $fuera = ['coste_estructura_mes', 'margen_objetivo_pct', 'catalogo_costes', 'margen_min_pct', 'margen_max_pct', 'sync_contabilidad'];
+  $fuera = ['coste_estructura_mes', 'margen_objetivo_pct', 'catalogo_costes', 'margen_min_pct', 'margen_max_pct', 'sync_contabilidad',
+            'margen_aviso_pct', 'reduccion_aviso_pct'];   // 27/12/2026: umbrales de los avisos de dirección (sencillo.php)
   if (!veDirectorio_($u)) $fuera[] = 'directorio_usuarios';
   $o = [];
   foreach ($c as $k => $v) { if (!in_array($k, $fuera, true)) $o[$k] = $v; }

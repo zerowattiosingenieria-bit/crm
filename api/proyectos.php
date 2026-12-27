@@ -293,9 +293,13 @@ function accProyecto_(array $u, array $p): array {
   $proy = proyectoDe_($v['cliente'], $u);
   $archivos = array_map('sinDatos_', array_values(array_filter(archivosDe_($v['cliente']['id']), fn($a) => veArchivo_($u, $a))));
   $archivos = ordenar_($archivos, fn($a, $b) => comparar_(txt_($b['subido']), txt_($a['subido'])));
-  return ['ok' => true, 'proyecto' => $proy,
+  $r = ['ok' => true, 'proyecto' => $proy,
           'archivos' => $archivos,
           'historial' => historialProyecto_($u, $proy, $v['cliente'])];
+  /* 27/12/2026: el ahorro del cliente, si el proyecto lo trae (sencillo.php). Sin cifras no se manda el campo. */
+  $ahorro = function_exists('ahorroProyecto_') ? ahorroProyecto_($proy) : null;
+  if ($ahorro) $r['ahorro'] = $ahorro;
+  return $r;
 }
 
 /* Control de versiones del proyecto (30/10/2026): qué se ha cambiado, cuándo
@@ -341,12 +345,25 @@ function accGuardarProyecto_(array $u, array $p): array {
   $v = clienteVisible_($u, $p['cliente_id'] ?? '');
   if (isset($v['error'])) return ['ok' => false, 'error' => $v['error']];
   $proy = proyectoDe_($v['cliente'], $u);
-  $cambios = ['descripcion' => txt_($p['descripcion'] ?? ''), 'modificado' => ahora_(), 'modificado_por' => $u['id']];
+  $desc = txt_($p['descripcion'] ?? '');
+  /* 27/12/2026 (sencillo.php): campos opcionales `ahorro_anual`, `reduccion_pct` y `retorno_anios`. Van en la
+     descripción, en un bloque ⟦Ahorro del proyecto⟧ como el de la cotización. Si solo llegan esos campos (sin
+     `descripcion`), la descripción que había no se toca; y un texto nuevo no se lleva por delante el bloque. */
+  $avisosAhorro = [];
+  if (function_exists('descripcionConAhorro_')) {
+    $soloAhorro = !array_key_exists('descripcion', $p) && (isset($p['ahorro_anual']) || isset($p['reduccion_pct']) || isset($p['retorno_anios']) || !empty($p['borrar_ahorro']));
+    [$desc, $avisosAhorro] = descripcionConAhorro_($soloAhorro ? txt_($proy['descripcion'] ?? '') : $desc, txt_($proy['descripcion'] ?? ''), $p);
+  }
+  $cambios = ['descripcion' => $desc, 'modificado' => ahora_(), 'modificado_por' => $u['id']];
   if (txt_($p['notas'] ?? '') !== '') $cambios['notas'] = txt_($p['notas']);
   $proy = actualizar_('PROYECTOS', $proy['id'], $cambios);
   registrar_($u, 'guardar_proyecto', 'PROYECTOS', $proy['id'], $v['cliente']['nombre']);
   $proy = revisarCola_($proy, $v['cliente'], $u);
-  return ['ok' => true, 'proyecto' => $proy];
+  $r = ['ok' => true, 'proyecto' => $proy];
+  $ahorro = function_exists('ahorroProyecto_') ? ahorroProyecto_($proy) : null;
+  if ($ahorro) $r['ahorro'] = $ahorro;
+  if ($avisosAhorro) $r['ahorro_avisos'] = $avisosAhorro;
+  return $r;
 }
 
 /** Sube una foto o un documento a la carpeta del cliente. */
@@ -473,11 +490,24 @@ function accEntregarProyecto_(array $u, array $p): array {
     'archivo_id' => $archivo['id'] ?? '', 'mime' => $mime, 'bytes' => $archivo['bytes'] ?? 0,
     'subido_por' => $u['id'], 'subido' => ahora_(), 'notas' => txt_($p['notas'] ?? '')]);
 
-  $proy = actualizar_('PROYECTOS', $proy['id'], ['estado' => 'entregado', 'entregado' => ahora_(),
-    'entregado_por' => $u['id'], 'archivo_id' => $fila['id'], 'archivo_nombre' => $nombre]);
+  $cambiosEntrega = ['estado' => 'entregado', 'entregado' => ahora_(),
+    'entregado_por' => $u['id'], 'archivo_id' => $fila['id'], 'archivo_nombre' => $nombre];
+  /* 27/12/2026 (sencillo.php): el ingeniero puede mandar `ahorro_anual`, `reduccion_pct` y `retorno_anios`;
+     quedan en la descripción del proyecto, en el bloque ⟦Ahorro del proyecto⟧. Sin esos campos, nada cambia. */
+  $avisosAhorro = [];
+  if (function_exists('descripcionConAhorro_') && (isset($p['ahorro_anual']) || isset($p['reduccion_pct']) || isset($p['retorno_anios']) || !empty($p['borrar_ahorro']))) {
+    $descAntes = txt_($proy['descripcion'] ?? '');
+    [$descNueva, $avisosAhorro] = descripcionConAhorro_($descAntes, $descAntes, $p);
+    if ($descNueva !== $descAntes) $cambiosEntrega['descripcion'] = $descNueva;
+  }
+  $proy = actualizar_('PROYECTOS', $proy['id'], $cambiosEntrega);
   registrar_($u, 'entregar_proyecto', 'PROYECTOS', $proy['id'], $v['cliente']['nombre'] . ' · ' . $nombre);
   avisarProyectoEntregado_($proy, $v['cliente']);
-  return ['ok' => true, 'proyecto' => $proy, 'archivo' => sinDatos_($fila)];
+  $r = ['ok' => true, 'proyecto' => $proy, 'archivo' => sinDatos_($fila)];
+  $ahorro = function_exists('ahorroProyecto_') ? ahorroProyecto_($proy) : null;
+  if ($ahorro) $r['ahorro'] = $ahorro;
+  if ($avisosAhorro) $r['ahorro_avisos'] = $avisosAhorro;
+  return $r;
 }
 
 /**
@@ -837,10 +867,14 @@ function accInstalacionCliente_(array $u, array $p): array {
     if (preg_match('/domusa/', $t)) $fichas['aero_domusa'] = 1;
   }
   $lista = FICHAS_TECNICAS;
-  return ['ok' => true, 'obras' => $obras, 'visitas' => $visitas,
+  $r = ['ok' => true, 'obras' => $obras, 'visitas' => $visitas,
     'proyecto' => $proy ? ['estado' => txt_($proy['estado']), 'pedido' => txt_($proy['pedido']), 'entregado' => txt_($proy['entregado']), 'enviado' => txt_($proy['enviado']), 'faltan' => txt_($proy['faltan'])] : null,
     'archivos' => $porGrupo, 'tramites' => $tramites, 'incidencias' => $incid,
     'fichas' => array_map(fn($k) => ['clave' => $k, 'nombre' => $lista[$k][1] ?? $k], array_keys($fichas))];
+  /* 27/12/2026: el ahorro del cliente para el modo visita (sencillo.php). Sin cifras no se manda el campo. */
+  $ahorro = function_exists('ahorroProyecto_') ? ahorroProyecto_($proy) : null;
+  if ($ahorro) $r['ahorro'] = $ahorro;
+  return $r;
 }
 
 

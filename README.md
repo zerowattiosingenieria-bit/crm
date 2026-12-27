@@ -136,3 +136,35 @@ todo se puede probar en local antes de tocar los datos reales.
 ---
 
 Uso interno de ZERO WATTIOS INGENIERÍA, S.L. (CIF B25935073).
+
+## Lo que el servidor le da al CRM nuevo (`api/sencillo.php`, 27/12/2026)
+
+Todo es aditivo: el CRM de siempre no cambia. No hay tablas ni columnas nuevas (el espejo de Google Sheets no recibe nada nuevo). Prueba: `pruebas/sencillo.php` (contra una base MySQL de prueba, nunca la de verdad).
+
+**1 · «Sal a las HH:MM».** En `datos` y en `visitasRecientes`, cada visita de HOY cuyo cliente tiene coordenadas lleva `hora_salida` (HH:MM), `minutos_viaje`, `hora_salida_aprox: true` y `salida_desde` (`oficina` o `visita_anterior`). Origen: la visita anterior del mismo comercial ese día si tiene coordenadas; si no, la oficina (Ronda de Poniente 15; se cambia en CONFIG con `oficina_coordenadas` = `lat,lon`). Tiempo: línea recta × 1,35 a 40 km/h, redondeado a 5 min, mínimo 10, más 10 de margen. Sin coordenadas no se manda el campo. A los captadores no se les manda.
+
+**2 · Ahorro del cliente.** `proyecto`, `instalacionCliente`, `guardarProyecto`, `entregarProyecto` y las filas de `visitasRecientes` devuelven, si hay cifras, `ahorro: {anual_eur, mensual_eur, reduccion_pct, retorno_anios, fuente, fecha}`. `fuente` es `proyecto` (lo que manda el ingeniero) o `ficha` (lo que ya guarda la ficha de dimensionado en la descripción). Sin cifras, el campo no viene. No lleva margen ni coste: lo puede ver el comercial del cliente.
+
+El ingeniero las manda como campos OPCIONALES de `entregarProyecto` o de `guardarProyecto`:
+
+```json
+{"accion": "entregarProyecto", "token": "…", "cliente_id": "C-000123",
+ "nombre": "Proyecto Santa María de la Cabeza 28 Villanueva del Pardillo.pdf", "datos": "<PDF en base64>",
+ "ahorro_anual": 3210, "reduccion_pct": 78, "retorno_anios": 6.5}
+```
+
+```json
+{"accion": "guardarProyecto", "token": "…", "cliente_id": "C-000123",
+ "ahorro_anual": 3210, "reduccion_pct": 78, "retorno_anios": 6.5}
+```
+
+- `ahorro_anual`: euros al año que deja de pagar el cliente en luz y combustible (IVA incluido). Número mayor que 0.
+- `reduccion_pct`: % de reducción del gasto en luz y combustible, de 0 a 100 (admite un decimal).
+- `retorno_anios`: años en los que la instalación se paga sola (admite un decimal).
+- Números, con punto decimal. Se puede mandar uno, dos o los tres; los que no vengan se conservan. Una cifra sin sentido no se guarda y vuelve en `ahorro_avisos`. `"borrar_ahorro": true` los quita.
+- `guardarProyecto` solo con estos campos (sin `descripcion`) no toca la descripción. OJO: si se manda `descripcion`, sustituye a la que había, como siempre.
+- Se guardan en la descripción del proyecto, en un bloque `⟦Ahorro del proyecto · AAAA-MM-DD⟧ … ⟦fin ahorro⟧` (como el de la cotización). Un texto nuevo de descripción no se lleva el bloque por delante.
+
+**3 · `avisosProyectos` (solo dirección: alcance «todo» y finanzas).** Devuelve `avisos_proyectos: [{cliente_id, direccion, nombre, municipio, comercial, tipo: 'margen'|'reduccion', valor_pct, umbral_pct, …}]`. Margen = (base sin IVA − coste) / base de cada operación viva (propuesta … en instalación); el coste es el estimado del catálogo de costes (la misma cuenta que «Materiales y costes») o lo apuntado en GASTOS si es más. Reducción = el `reduccion_pct` del punto 2. Umbrales en CONFIG: `margen_aviso_pct` (35 si no está) y `reduccion_aviso_pct` (74); ninguno de los dos viaja a quien no es dirección. A quien no es dirección la acción le da error y la lista no existe en ninguna respuesta.
+
+**4 · `confirmarCita {id}`.** Deja la cita «confirmada» por el mismo camino que el tablero de fichas (`guardarCaptacion` con origen «tablero»): historial del cliente con quién y cuándo, etiqueta CONFIRMADA, cola de Trello y registro. Pueden: el captador de la ficha, el comercial asignado y dirección. Si ya lo estaba: `ok` con `ya_confirmada: true`, sin repetir nada.

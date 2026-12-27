@@ -95,7 +95,7 @@ function filaVisita_(array $cap, array $cli, array $proys, array $segs, array $a
   $res = normal_($cap['resultado'] ?? '');
   $op = operacionVisita_($cli['id']);
   $ult = $segs[(string)$cli['id']] ?? null;
-  return [
+  $fila = [
     'id' => $cap['id'], 'fecha' => txt_($cap['fecha']), 'hora' => txt_($cap['hora_cita']),
     'tecnologia' => txt_($cap['tecnologia']), 'estado_cita' => txt_($cap['estado_cita']),
     'resultado' => $res, 'comercial_id' => txt_($cap['comercial_id']), 'captador_id' => txt_($cap['captador_id']),
@@ -116,6 +116,10 @@ function filaVisita_(array $cap, array $cli, array $proys, array $segs, array $a
     'ultimo' => $ult ? ['fecha' => txt_($ult['fecha']), 'nota' => txt_($ult['nota']), 'proximo_paso' => txt_($ult['proximo_paso']),
                         'proxima_fecha' => txt_($ult['proxima_fecha']), 'quien' => txt_($ult['usuario_id'])] : null,
   ];
+  /* 27/12/2026: el ahorro del cliente, si el proyecto lo trae (sencillo.php). Sin cifras no se manda el campo. */
+  $ahorro = function_exists('ahorroProyecto_') ? ahorroProyecto_($proy) : null;
+  if ($ahorro) $fila['ahorro'] = $ahorro;
+  return $fila;
 }
 
 /** Las visitas de los últimos `dias` (30 por defecto), la más nueva primero. */
@@ -160,6 +164,7 @@ function accVisitasRecientes_(array $u, array $p): array {
     $cli = $clis[(string)$c['cliente_id']] ?? null;
     if ($cli) $out[] = filaVisita_($c, $cli, $proys, $segs, $archs);
   }
+  if (function_exists('ponerSalidas_')) $out = ponerSalidas_($u, $out);   // 27/12/2026: «sal a las HH:MM» en las de hoy
   return ['ok' => true, 'desde' => $desde, 'hasta' => $hoy, 'visitas' => $out];
 }
 

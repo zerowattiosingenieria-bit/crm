@@ -26,6 +26,8 @@ function accDatos_(array $u, array $p): array {
 
   $seguimiento = array_values(array_filter(leer_('SEGUIMIENTO'), fn($s) => !empty($visibles[txt_($s['cliente_id'])])));
   $captaciones = array_values(array_filter(leer_('CAPTACIONES'), fn($c) => !empty($visibles[txt_($c['cliente_id'])])));
+  /* 27/12/2026: las visitas de hoy llevan «hora_salida», «minutos_viaje» y «hora_salida_aprox» (sencillo.php). Solo añade campos. */
+  if (function_exists('ponerSalidas_')) $captaciones = ponerSalidas_($u, $captaciones);
 
   $salida = [
     'ok' => true,

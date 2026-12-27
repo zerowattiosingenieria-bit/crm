@@ -187,7 +187,9 @@ function acciones_(): array {
     'cuentasPortal' => 'accCuentasPortal_', 'guardarCuentaPortal' => 'accGuardarCuentaPortal_', 'verComoPortal' => 'accVerComoPortal_',
     'obrasPortal' => 'accObrasPortal_', 'obraPortal' => 'accObraPortal_', 'guardarObraPortal' => 'accGuardarObraPortal_',
     'responderTicketPortal' => 'accResponderTicketPortal_', 'visibleArchivoPortal' => 'accVisibleArchivoPortal_', 'subirArchivoObra' => 'accSubirArchivoObra_',
-    'visitasInstalador' => 'accVisitasInstalador_', 'guardarVisitaInstalador' => 'accGuardarVisitaInstalador_'
+    'visitasInstalador' => 'accVisitasInstalador_', 'guardarVisitaInstalador' => 'accGuardarVisitaInstalador_',
+    /* Para el CRM nuevo (sencillo.php, 27/12/2026): confirmar una cita de un toque y proyectos a revisar (solo dirección) */
+    'confirmarCita' => 'accConfirmarCita_', 'avisosProyectos' => 'accAvisosProyectos_'
   ];
 }
 
