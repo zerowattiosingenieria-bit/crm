@@ -138,8 +138,9 @@ function accSolicitarVacaciones_(array $u, array $p): array {
 
 /** Aprobar o denegar. Solo dirección. */
 /* 27/12/2026, Nando: «las vacaciones solo las aprobamos yo y Rubén» (Nando y Fernando son la misma persona). */
-const APRUEBAN_VACACIONES = ['U-000002', 'U-000003', 'U-000004'];
-function apruebaVacaciones_(array $u): bool { return in_array(txt_($u['id'] ?? ''), APRUEBAN_VACACIONES, true); }
+/* Y el superadmin, que «puede hacer lo de todos» (Nando, 27/12/2026). */
+const APRUEBAN_VACACIONES = ['U-000001', 'U-000002', 'U-000003', 'U-000004'];
+function apruebaVacaciones_(array $u): bool { return normal_($u['rol'] ?? '') === 'superadmin' || in_array(txt_($u['id'] ?? ''), APRUEBAN_VACACIONES, true); }
 
 function accResolverVacaciones_(array $u, array $p): array {
   exigir_($u, 'nominasAjenas');

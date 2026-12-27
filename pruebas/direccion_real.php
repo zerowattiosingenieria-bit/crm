@@ -82,6 +82,7 @@ $r = accCancelarVacaciones_($adm, ['id' => $vac['id']]);
 $ok(empty($r['ok']), 'ni cancela las de otro');
 $r = accResolverVacaciones_($ruben, ['id' => $vac['id'], 'estado' => 'aprobada']);
 $ok(!empty($r['ok']), 'Rubén sí las aprueba');
+$ok(!empty(accVacaciones_($super, [])['puede_aprobar']), 'el superadmin también');
 $ok(empty(accVacaciones_($adm, [])['puede_aprobar']) && !empty(accVacaciones_($nando, [])['puede_aprobar']), 'puede_aprobar: no para administración, sí para Nando');
 
 echo $fallos ? "\n$fallos FALLOS\n" : "\nTodo bien\n";
