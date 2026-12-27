@@ -33,6 +33,8 @@ function veArchivo_(array $u, array $a): bool {
   return normal_($a['clase'] ?? '') !== 'direccion' || (permisos_($u)['alcance'] ?? '') === 'todo';
 }
 const TOPE_ARCHIVO_MB = 12;        // lo que aguanta cómodamente una petición
+/* 27/12/2026: las fichas (fotos y vídeos de la visita) admiten más; los vídeos llegan ya reescalados desde el móvil. Medido en base64. */
+const TOPE_SUBIDA_FICHA_MB = 30;
 const TOPE_MINIATURA = 24000;      // caracteres de la miniatura guardada en la hoja
 
 /* ---------- la hoja, sin tener que volver a ejecutar instalar() ---------- */
@@ -376,8 +378,8 @@ function accSubirArchivo_(array $u, array $p): array {
     return ['ok' => true, 'archivo' => sinDatos_($fila), 'proyecto' => revisarCola_($proy, $v['cliente'], $u)];
   }
   if ($datos === '') return ['ok' => false, 'error' => 'No ha llegado el archivo.'];
-  if (strlen($datos) > TOPE_ARCHIVO_MB * 1024 * 1024) {
-    return ['ok' => false, 'error' => 'El archivo pasa de ' . TOPE_ARCHIVO_MB . ' MB.'];
+  if (strlen($datos) > TOPE_SUBIDA_FICHA_MB * 1024 * 1024) {
+    return ['ok' => false, 'error' => 'El archivo pasa de ' . (int)floor(TOPE_SUBIDA_FICHA_MB * 0.75) . ' MB.'];
   }
   $clase = in_array(normal_($p['clase'] ?? ''), CLASES_ARCHIVO, true) ? normal_($p['clase'] ?? '') : 'documento';
   if ($clase === 'proyecto') return ['ok' => false, 'error' => 'El proyecto lo sube la dirección.'];
