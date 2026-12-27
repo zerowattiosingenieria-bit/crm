@@ -95,6 +95,8 @@ function tocaTarea_(string $clave, array $dias, string $hora, DateTime $ahora): 
 function ejecutarCron_(string $raiz = ''): array {
   $hecho = [];
   $GLOBALS['ZW_CRON'] = true;   // correo_() no escribe a los trabajadores en festivos
+  /* 27/12/2026: el tic puede llegar antes que la primera petición tras un despliegue con columnas nuevas. */
+  if (function_exists('asegurarEsquema_')) asegurarEsquema_();
   /* Que dos tics no se pisen. */
   $db = db_();
   if (!$db->query("SELECT GET_LOCK('zw_cron', 0)")->fetchColumn()) return ['ocupado' => true];

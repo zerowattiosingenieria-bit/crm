@@ -27,6 +27,7 @@ function carpetaBackup_(): string {
  * también se puede lanzar a mano desde el CRM.
  */
 function copiaSeguridad(): array {
+  if (function_exists('asegurarEsquema_')) asegurarEsquema_();   // 27/12/2026: columnas nuevas al día antes de leer las tablas
   $carpetaId = carpetaBackup_();
   $sello = formatearFecha_(ahoraDT_(), 'yyyy-MM-dd_HH-mm');
   $salida = ['fecha' => ahora_(), 'version' => VERSION, 'archivos' => []];

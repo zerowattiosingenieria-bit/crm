@@ -34,7 +34,7 @@ const DOCS_TRAMITE = [
      - IBI: se solicita con la instalación terminada y legalizada (CIE, registro, factura) → se pide al estar instalada.
      Llevan su propio tipo de documento: «ibi» (el recibo del IBI que aporta el cliente) sigue siendo otra cosa.
      Donde el ayuntamiento no los bonifica o el cliente no los quiere: botón «No hace falta» (DOCT_OPCIONALES). */
-  'icio'         => ['icio', 'ICIO bonificado (95 %)', 'fv', 'firmada', 1, 'tramite', '🏛️'],
+  'icio'         => ['icio', 'ICIO bonificado (hasta el 95 %)', 'fv', 'firmada', 1, 'tramite', '🏛️'],
   'cie'          => ['cie', 'CIE / boletín eléctrico', 'fv', 'instalada', 1, 'tramite', '⚡'],
   'memoria'      => ['memoria_tecnica', 'Memoria técnica', 'fv', 'instalada', 1, 'tramite', '📐'],
   'registro'     => ['registro_autoconsumo', 'Registro de autoconsumo', 'fv', 'instalada', 1, 'tramite', '🗂️'],
@@ -58,6 +58,17 @@ function tramiteHecho_(string $que, $clienteId): bool {
   foreach (leer_('TRAMITES') as $t) if (mismo_($t['cliente_id'], $clienteId) && normal_($t['tipo']) === $que && in_array(normal_($t['estado']), $fin, true)) return true;
   return false;
 }
+/* 27/12/2026, decisión PROVISIONAL a falta de que Nando lo confirme: IBI e ICIO solo se piden en las ventas con fotovoltaica
+   firmadas desde esta fecha (sin fecha de firma, cuenta la de alta). Las anteriores no los enseñan: ni casilla ni «FALTA».
+   Único sitio que tocar: otra fecha para mover el corte, o '' para pedirlos en todas. */
+const DOCS_IBI_ICIO_DESDE = '2026-12-28';
+const DOCS_CON_CORTE = ['icio', 'ibi'];
+function ibiIcioToca_(array $op): bool {
+  if (DOCS_IBI_ICIO_DESDE === '') return true;
+  $f = substr(txt_($op['fecha_firma'] ?? ''), 0, 10);
+  if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $f)) $f = substr(txt_($op['creado'] ?? ''), 0, 10);
+  return preg_match('/^\d{4}-\d{2}-\d{2}$/', $f) && strcmp($f, DOCS_IBI_ICIO_DESDE) >= 0;
+}
 const DOCT_FASE = ['firmada' => 1, 'financiacion' => 1, 'tramite' => 1, 'material' => 1, 'instalacion' => 1,
                    'instalada' => 2, 'legalizada' => 2, 'cerrada' => 2];
 
@@ -76,10 +87,10 @@ function docsTramiteDe_(array $cli, ?array $usuariosPorId = null): array {
   $ops = array_values(array_filter(filtrar_('OPERACIONES', fn($o) => mismo_($o['cliente_id'], $cli['id'])),
     fn($o) => isset(DOCT_FASE[normal_($o['estado'] ?? '')])));
   if (!$ops) return ['aplica' => false, 'docs' => [], 'faltan' => 0];
-  $fv = $aero = $financiado = false; $fase = 0;
+  $fv = $aero = $financiado = $ibiIcio = false; $fase = 0;
   foreach ($ops as $o) {
     $tipo = normal_($o['tipo'] ?? '');
-    if (str_contains($tipo, 'fv') || num_($o['importe_fv'] ?? 0) > 0 || num_($o['paneles_num'] ?? 0) > 0) $fv = true;
+    if (str_contains($tipo, 'fv') || num_($o['importe_fv'] ?? 0) > 0 || num_($o['paneles_num'] ?? 0) > 0) { $fv = true; if (ibiIcioToca_($o)) $ibiIcio = true; }
     if (str_contains($tipo, 'aero') || num_($o['importe_aero'] ?? 0) > 0 || num_($o['aero_kw'] ?? 0) > 0) $aero = true;
     if (normal_($o['forma_pago'] ?? '') === 'financiado') $financiado = true;
     $fase = max($fase, DOCT_FASE[normal_($o['estado'])]);
@@ -108,6 +119,7 @@ function docsTramiteDe_(array $cli, ?array $usuariosPorId = null): array {
     if ($para === 'fv' && !$fv) continue;
     if ($para === 'aero' && !$aero) continue;
     if ($para === 'financiado' && !$financiado) continue;
+    if (in_array($k, DOCS_CON_CORTE, true) && !$ibiIcio) continue;   // obras anteriores al corte: no se piden
     $lista = $porTipo[$tipo] ?? [];
     $archivo = $lista[$min - 1] ?? null;
     $toca = $fase >= DOCT_FASE[$desde];

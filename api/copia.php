@@ -20,6 +20,7 @@ if (!$buena || !$llave || !hash_equals($buena, $llave)) {
   exit;
 }
 require_once __DIR__ . '/sql.php';
+if (function_exists('asegurarEsquema_')) asegurarEsquema_();   // 27/12/2026: columnas nuevas al día antes de volcar
 $sql = volcadoSql_();
 $nombre = 'crm_bd_' . ahoraDT_()->format('Y-m-d_H-i') . '.sql.gz';
 header('Content-Type: application/gzip');

@@ -134,7 +134,7 @@ function migrarFechaEstadoOperaciones_(bool $forzar = false): ?int {
     [$fecha, $aprox] = fechaEstadoEstimada_($f);
     if ($fecha === '') continue;
     $st->execute([$fecha, $aprox, (int)$f['_n']]);
-    $n++;
+    $n += $st->rowCount();   // filas de verdad cambiadas, no intentos
   }
   olvidarTabla_('OPERACIONES');
   setProp_('MIGR_OP_FECHA_ESTADO', ahora_() . ' · ' . $n);

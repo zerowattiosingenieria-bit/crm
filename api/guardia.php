@@ -55,6 +55,7 @@ function guardia_($u, string $accion, $r): void {
     if (in_array(txt_($u['rol'] ?? ''), GUARDIA_ROLES_EXENTOS, true)) return;
     if (tipoDePeticion_($accion) !== 'modificacion') return;
     if (is_array($r) && ($r['ok'] ?? null) === false) return;
+    if (is_array($r) && !empty($r['sin_cambios'])) return;   // 27/12/2026: una llamada que no ha cambiado nada no cuenta (los límites no se tocan)
 
     $clave = 'guardia_' . txt_($u['id']);
     $previo = config_()[$clave] ?? '';

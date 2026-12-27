@@ -74,6 +74,19 @@ $ok(txt_($ops['OP-000905']['fecha_estado']) === '' && txt_($ops['OP-000905']['fe
 $ok($ops['OP-000906']['fecha_estado'] === '2026-10-01' && txt_($ops['OP-000906']['fecha_estado_aprox']) === '', 'propuesta: su fecha de propuesta, exacta');
 $ok(num_($ops['OP-000901']['total']) == 12100 && num_($ops['OP-000901']['base']) == 10000 && txt_($ops['OP-000901']['modificado']) === '2026-11-20 10:11:12', 'la migración no toca importes ni «modificado»');
 $ok(migrarFechaEstadoOperaciones_() === null, 'una segunda pasada no hace nada (ya está hecha)');
+$ok(str_ends_with((string)prop_('MIGR_OP_FECHA_ESTADO'), '· 5'), 'el recuento son filas de verdad cambiadas (5)');
+/* Si la migración no llegó a terminar (sin marca) pero la huella del esquema ya está guardada, asegurarEsquema_ la reintenta. */
+setProp_('ESQUEMA_HUELLA', md5(json_encode(ESQUEMA)));
+db_()->exec("DELETE FROM `zw_propiedades` WHERE `clave` = 'MIGR_OP_FECHA_ESTADO'");
+db_()->exec("UPDATE `$op` SET `fecha_estado` = '', `fecha_estado_aprox` = '' WHERE `id` = 'OP-000903'");
+olvidarTodo_();
+asegurarEsquema_();
+olvidarTodo_();
+$ok(indexar_(leer_('OPERACIONES'))['OP-000903']['fecha_estado'] === '2026-03-03' && str_ends_with((string)prop_('MIGR_OP_FECHA_ESTADO'), '· 1'), 'migración a medias: asegurarEsquema_ la reintenta aunque la huella ya esté guardada');
+$fuente = fn($f) => file_get_contents(__DIR__ . '/../api/' . $f);
+$ok(preg_match('/function ejecutarCron_[^{]*\{[^}]*?asegurarEsquema_\(\)/s', $fuente('cron.php')) && preg_match('/asegurarEsquema_\(\);\s*\$tablas = \[\];/', $fuente('exportar.php'))
+  && preg_match('/asegurarEsquema_\(\);[^\n]*\n\$sql = volcadoSql_/', $fuente('copia.php')) && preg_match('/function copiaSeguridad\(\): array \{\s*if \(function_exists\(\'asegurarEsquema_\'\)\) asegurarEsquema_\(\)/', $fuente('backup.php')),
+  'el cron, el espejo (exportar.php) y las copias ponen el esquema al día antes de leer');
 db_()->exec("UPDATE `$op` SET `fecha_estado` = '2026-12-24 10:00:00', `fecha_estado_aprox` = '' WHERE `id` = 'OP-000902'");
 $ok(migrarFechaEstadoOperaciones_(true) === 0, 'forzada, solo mira las vacías: no pisa ninguna que ya tenga fecha');
 olvidarTodo_();
@@ -209,9 +222,20 @@ $ok(empty($r['ok']), 'solo fechas, pero incoherentes: se rechaza');
 
 echo "cambiarEstadoOperacion · lo que arrastra un cambio de estado\n";
 $GLOBALS['ZW_CORREOS'] = [];
-$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opFv['id'], 'estado' => 'cancelada']);
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opFv['id'], 'estado' => 'cancelada', 'motivo_perdida' => 'Se arrepiente']);
+$ok(empty($r['ok']) && ($r['error'] ?? '') === 'Tiene dinero cobrado: lo cambia dirección.' && $opDe($opFv['id'])['estado'] === 'legalizada', 'con dinero cobrado, administración no puede sacarla de vendida (cancelar)');
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opFv['id'], 'estado' => 'propuesta']);
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'dinero cobrado'), 'ni devolverla a propuesta');
+$r = $pide('cambiarEstadoOperacion', 'U-000004', ['id' => $opFv['id'], 'estado' => 'propuesta']);
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'deshacer') && $opDe($opFv['id'])['estado'] === 'legalizada', 'a propuesta no vuelve ni dirección desde aquí: remite a «Firmado según proyecto → deshacer»');
+$r = $pide('cambiarEstadoOperacion', 'U-000004', ['id' => $opFv['id'], 'estado' => 'financiacion']);
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'deshacer'), 'a financiación, tampoco');
+$r = $pide('cambiarEstadoOperacion', 'U-000004', ['id' => $opFv['id'], 'estado' => 'cancelada']);
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'motivo') && $opDe($opFv['id'])['estado'] === 'legalizada', 'cancelar una vendida sin motivo de pérdida se rechaza (también a dirección)');
+$r = $pide('cambiarEstadoOperacion', 'U-000004', ['id' => $opFv['id'], 'estado' => 'cancelada', 'motivo_perdida' => 'Se muda de casa']);
 olvidarTodo_();
-$ok(!empty($r['ok']) && buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $cli['id']))['estado'] === 'perdido', 'al cancelar, el cliente pasa a perdido (como con guardarOperacion)');
+$ok(!empty($r['ok']) && buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $cli['id']))['estado'] === 'perdido' && $opDe($opFv['id'])['motivo_perdida'] === 'Se muda de casa'
+  && in_array('motivo_perdida', $r['cambiado'], true), 'dirección la cancela con su motivo: se guarda, y el cliente pasa a perdido (como con guardarOperacion)');
 $ok($cobrosDe($opFv['id']) === $cobrosAntes, 'cancelar tampoco borra ni cambia cobros');
 $r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opFv['id'], 'estado' => 'instalacion']);
 olvidarTodo_();
@@ -228,6 +252,13 @@ $ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'Firmado según proyecto'
 $r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opProp['id'], 'estado' => 'material']);
 $ok(empty($r['ok']), 'ni saltándose la firma (propuesta → material)');
 $ok(count(filtrar_('COBROS', fn($c) => mismo_($c['operacion_id'], $opProp['id']))) === 0, 'y no se ha creado ningún cobro');
+/* Una fecha de firma antigua que se quedó puesta no vale como firma. */
+$opVieja = insertar_('OPERACIONES', ['cliente_id' => $cli2['id'], 'comercial_id' => 'U-000106', 'tipo' => 'fv', 'estado' => 'propuesta', 'fecha_firma' => '2026-03-01', 'total' => 9000, 'importe_fv' => 9000]);
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opVieja['id'], 'estado' => 'material']);
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'Firmado según proyecto') && $opDe($opVieja['id'])['estado'] === 'propuesta', 'una propuesta con una fecha_firma antigua no salta a una fase de vendida');
+$opCanc = insertar_('OPERACIONES', ['cliente_id' => $cli2['id'], 'comercial_id' => 'U-000106', 'tipo' => 'fv', 'estado' => 'cancelada', 'fecha_firma' => '2026-03-01', 'total' => 9000, 'importe_fv' => 9000]);
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opCanc['id'], 'estado' => 'firmada']);
+$ok(empty($r['ok']) && $opDe($opCanc['id'])['estado'] === 'cancelada', 'una cancelada con fecha_firma pero sin calendario de cobros tampoco (no consta firma vigente)');
 $r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opProp['id'], 'estado' => 'financiacion']);
 olvidarTodo_();
 $ok(!empty($r['ok']) && buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $cli2['id']))['estado'] === 'negociando', 'propuesta → financiación sí (el cliente pasa a negociando)');
@@ -236,8 +267,22 @@ $ok(count(filtrar_('COBROS', fn($c) => mismo_($c['operacion_id'], $opProp['id'])
 $opSin = insertar_('OPERACIONES', ['cliente_id' => $cli2['id'], 'comercial_id' => 'U-000106', 'tipo' => 'aero', 'estado' => 'firmada', 'fecha_firma' => '2026-12-01', 'total' => 0]);
 $r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opSin['id'], 'estado' => 'material']);
 $ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'importe') && $opDe($opSin['id'])['estado'] === 'firmada', 'una operación sin importe no se mueve de fase (regla de guardarOperacion)');
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opSin['id'], 'estado' => 'propuesta']);
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'deshacer') && $opDe($opSin['id'])['fecha_firma'] === '2026-12-01', 'firmada (sin cobros) → propuesta: remite a deshacer la firma');
 $r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opSin['id'], 'estado' => 'cancelada']);
-$ok(!empty($r['ok']), 'pero sí se puede cancelar');
+$ok(empty($r['ok']) && str_contains($r['error'] ?? '', 'motivo'), 'cancelarla sin motivo, no');
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opSin['id'], 'estado' => 'cancelada', 'motivo_perdida' => str_repeat('x', 400)]);
+$ok(!empty($r['ok']) && mb_strlen($opDe($opSin['id'])['motivo_perdida']) === 300 && !array_key_exists('motivo_perdida', $r['operacion']), 'sin dinero cobrado, administración sí la cancela con su motivo (recortado a 300)');
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opProp['id'], 'estado' => 'cancelada']);
+$ok(!empty($r['ok']), 'una que no estaba vendida se cancela sin exigir motivo');
+$pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opProp['id'], 'estado' => 'propuesta']);
+/* La guardia no cuenta las llamadas que no cambian nada. */
+$cuenta = fn() => (function () { olvidarTodo_(); $g = json_decode((string)(config_()['guardia_U-000105'] ?? ''), true); return [(int)($g['cambios'] ?? 0), count($g['fichas'] ?? [])]; })();
+$antesG = $cuenta();
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opVieja['id'], 'estado' => 'propuesta']);
+$ok(!empty($r['sin_cambios']) && $cuenta() === $antesG && $antesG[0] > 0, 'guardia: una llamada con sin_cambios no suma ni cambios ni fichas');
+$r = $pide('cambiarEstadoOperacion', 'U-000105', ['id' => $opVieja['id'], 'estado' => 'financiacion']);
+$ok(!empty($r['ok']) && $cuenta()[0] === $antesG[0] + 1 && GUARDIA_MAX_FICHAS === 15, 'un cambio de verdad sí cuenta, y el límite sigue en 15 fichas');
 
 /* =====================================================================
    3 · fecha_estado por los demás caminos
@@ -274,7 +319,7 @@ $ok(!empty($r['ok']) && substr(txt_($inst['fecha_estado'] ?? ''), 0, 10) === $ho
 echo "IBI e ICIO\n";
 $claves = fn($r) => array_column($r['docs'] ?? [], 'estado', 'clave');
 $cFv = insertar_('CLIENTES', ['nombre' => 'Solo Fotovoltaica', 'direccion' => 'Calle Sol 3', 'municipio' => 'Pozuelo', 'comercial_id' => 'U-000106', 'estado' => 'ganado']);
-$oFv = insertar_('OPERACIONES', ['cliente_id' => $cFv['id'], 'comercial_id' => 'U-000106', 'tipo' => 'fv', 'estado' => 'firmada', 'fecha_firma' => '2026-12-01', 'forma_pago' => 'contado', 'total' => 9000, 'importe_fv' => 9000]);
+$oFv = insertar_('OPERACIONES', ['cliente_id' => $cFv['id'], 'comercial_id' => 'U-000106', 'tipo' => 'fv', 'estado' => 'firmada', 'fecha_firma' => DOCS_IBI_ICIO_DESDE, 'forma_pago' => 'contado', 'total' => 9000, 'importe_fv' => 9000]);
 $cAe = insertar_('CLIENTES', ['nombre' => 'Solo Aerotermia', 'direccion' => 'Calle Aire 4', 'municipio' => 'Majadahonda', 'comercial_id' => 'U-000106', 'estado' => 'ganado']);
 insertar_('OPERACIONES', ['cliente_id' => $cAe['id'], 'comercial_id' => 'U-000106', 'tipo' => 'aero', 'estado' => 'instalada', 'fecha_firma' => '2026-10-01', 'fecha_instalacion' => '2026-11-15', 'total' => 14000, 'importe_aero' => 14000]);
 $r = $pide('docsTramite', 'U-000105', ['cliente_id' => $cFv['id']]);
@@ -286,7 +331,7 @@ $ok($dIcio['grupo'] === 'tramite' && $dIcio['tipo_doc'] === 'icio' && $dIcio['op
   && $dIbi['tipo_doc'] === 'bonificacion_ibi' && $dIbi['que'] === 'bonificacion_ibi' && $dIbi['opcional'] === true
   && array_keys($dIcio) === ['clave', 'tipo_doc', 'nombre', 'icono', 'grupo', 'estado', 'archivo', 'cuando', 'responsable', 'opcional', 'que'],
   'llevan la misma forma que los demás (grupo trámite, opcionales, mismas claves)');
-$ok(in_array('ICIO bonificado (95 %)', $r['nombres_faltan'], true) && $r['faltan'] === count(array_filter($k, fn($e) => $e === 'falta')), 'el ICIO cuenta en «faltan» de la ficha');
+$ok(in_array('ICIO bonificado (hasta el 95 %)', $r['nombres_faltan'], true) && $r['faltan'] === count(array_filter($k, fn($e) => $e === 'falta')), 'el ICIO cuenta en «faltan» de la ficha');
 $k = $claves($pide('docsTramite', 'U-000105', ['cliente_id' => $cAe['id']]));
 $ok(!isset($k['icio']) && !isset($k['ibi']) && isset($k['cite']), 'aerotermia sola: ni IBI ni ICIO (y sus trámites de siempre siguen)');
 actualizar_('OPERACIONES', $oFv['id'], ['estado' => 'instalada', 'fecha_instalacion' => $ayer]);
@@ -321,6 +366,21 @@ $ok(tipoDocDetectado_(['nombre' => 'Bonificación IBI resolución.pdf']) === 'bo
   && tipoDocDetectado_(['nombre' => 'recibo IBI 2025.pdf']) === 'ibi' && tipoDocDetectado_(['nombre' => 'inicio de obra.pdf']) === '', 'detección por nombre: bonificación del IBI, ICIO, y el recibo del IBI sigue siendo «ibi»');
 $tipos = array_column($pide('tiposDoc', 'U-000105')['tipos'] ?? [], 'nombre', 'id');
 $ok(isset($tipos['icio'], $tipos['bonificacion_ibi'], $tipos['ibi'], $tipos['cie']), 'tiposDoc ofrece los dos tipos nuevos además de los de siempre');
+/* Corte provisional: las ventas anteriores no los piden. */
+$ok(DOCS_IBI_ICIO_DESDE === '2026-12-28', 'el corte está en un único sitio (DOCS_IBI_ICIO_DESDE)');
+$cAnt = insertar_('CLIENTES', ['nombre' => 'Obra Antigua', 'direccion' => 'Calle Vieja 5', 'municipio' => 'Algete', 'estado' => 'ganado']);
+insertar_('OPERACIONES', ['cliente_id' => $cAnt['id'], 'tipo' => 'fv', 'estado' => 'instalada', 'fecha_firma' => '2026-12-27', 'fecha_instalacion' => '2026-12-27', 'creado' => '2027-01-15', 'total' => 9000, 'importe_fv' => 9000]);
+$r = $pide('docsTramite', 'U-000105', ['cliente_id' => $cAnt['id']]);
+$k = $claves($r);
+$ok(!isset($k['icio']) && !isset($k['ibi']) && ($k['cie'] ?? '') === 'falta' && !array_filter($r['nombres_faltan'], fn($n) => preg_match('/IBI|ICIO/', $n)), 'firmada el día antes del corte: ni casilla ni «FALTA» de IBI/ICIO; el CIE sí');
+$r = $pide('docsTramitePendientes', 'U-000105');
+$filaAnt = array_values(array_filter($r['clientes'] ?? [], fn($f) => $f['cliente_id'] === $cAnt['id']))[0] ?? ['faltan_tramite' => []];
+$ok(!array_intersect(['icio', 'ibi'], array_column($filaAnt['faltan_tramite'], 'clave')), 'y tampoco salen en la lista de pendientes');
+$cAlta = insertar_('CLIENTES', ['nombre' => 'Sin Fecha Firma', 'direccion' => 'Calle Nueva 6', 'municipio' => 'Algete', 'estado' => 'ganado']);
+$oAlta = insertar_('OPERACIONES', ['cliente_id' => $cAlta['id'], 'tipo' => 'fv_aero', 'estado' => 'material', 'creado' => '2026-12-28', 'total' => 9000, 'importe_fv' => 9000]);
+$ok(($claves($pide('docsTramite', 'U-000105', ['cliente_id' => $cAlta['id']]))['icio'] ?? '') === 'falta', 'sin fecha de firma cuenta la de alta: dada de alta el día del corte, sí se piden');
+actualizar_('OPERACIONES', $oAlta['id'], ['creado' => '2026-12-20']);
+$ok(!isset($claves($pide('docsTramite', 'U-000105', ['cliente_id' => $cAlta['id']]))['icio']), 'y con alta anterior al corte, no');
 $r = $pide('tramites', 'U-000105');
 $ok(!empty($r['ok']) && !str_contains(aJson_($r), 'icio'), '«tramites» (expedientes de CAE y WIXER) responde como siempre: IBI e ICIO no son expedientes de esa tabla');
 

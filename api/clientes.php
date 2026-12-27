@@ -302,9 +302,12 @@ const OP_ESTADOS_VENDIDA = ['firmada', 'tramite', 'material', 'instalacion', 'in
  * Mover una obra de fase sin mandar la operación entera (27/12/2026, Nando: administración no ve importes
  * y guardarOperacion exige todos y recalcula base y total).
  *
- *   p: {id, estado, fecha_instalacion?, fecha_legalizacion?, fecha_prevista_instalacion?}
+ *   p: {id, estado, fecha_instalacion?, fecha_legalizacion?, fecha_prevista_instalacion?, motivo_perdida? (obligatorio al cancelar una vendida)}
  *
- * - SOLO cambia el estado y esas tres fechas. Base, total, importes y COBROS no se leen para escribir ni se tocan.
+ * - Sacar una operación de las fases de vendida (27/12/2026, revisión): con dinero cobrado solo lo hace la dirección de
+ *   verdad; a propuesta o financiación no se vuelve desde aquí (es «Firmado según proyecto → deshacer», que limpia la fecha
+ *   de firma, los cobros sin cobrar y las tareas); y cancelarla exige el motivo de pérdida, que se guarda.
+ * - SOLO cambia el estado y esas tres fechas (y el motivo de pérdida al cancelar). Base, total, importes y COBROS no se leen para escribir ni se tocan.
  * - Una fecha que no viene (o viene vacía) no se toca: aquí no se borran fechas.
  * - Hace lo mismo que guardarOperacion al cambiar de estado: el cliente cambia con la operación
  *   (ganado / negociando / propuesta / perdido), se cierran las tareas que ya no tocan, la captación
@@ -361,20 +364,42 @@ function accCambiarEstadoOperacion_(array $u, array $p): array {
   if ($cambiaEstado && $estado === 'instalada' && $inst === '') return ['ok' => false, 'error' => 'Para pasarla a instalada hace falta la fecha de instalación.'];
   if ($cambiaEstado && $estado === 'legalizada' && $leg === '') return ['ok' => false, 'error' => 'Para pasarla a legalizada hace falta la fecha de legalización.'];
 
+  $motivo = '';
   if ($cambiaEstado) {
+    $eraVendida = in_array($antes, OP_ESTADOS_VENDIDA, true);
+    $seraVendida = in_array($estado, OP_ESTADOS_VENDIDA, true);
+    $cobros = filtrar_('COBROS', fn($c) => mismo_($c['operacion_id'], $actual['id']));
+    /* Freno al «desfirmar»: salir de las fases de vendida. */
+    if ($eraVendida && !$seraVendida) {
+      $hayCobrado = (bool)count(array_filter($cobros, fn($c) => txt_($c['fecha_cobro'] ?? '') !== '' || normal_($c['estado'] ?? '') === 'cobrado'));
+      if ($hayCobrado && !esDireccionReal_($u)) return ['ok' => false, 'error' => 'Tiene dinero cobrado: lo cambia dirección.'];
+      if ($estado !== 'cancelada') {
+        return ['ok' => false, 'error' => 'Para devolverla a ' . ($estado === 'propuesta' ? 'propuesta' : 'financiación') . ' usa «Firmado según proyecto → deshacer» en la ficha del cliente: quita la fecha de firma, los cobros sin cobrar y las tareas de la firma.'];
+      }
+      $motivo = trozo_(trim(txt_(is_array($p['motivo_perdida'] ?? '') ? '' : ($p['motivo_perdida'] ?? ''))), 0, 300);
+      if ($motivo === '') return ['ok' => false, 'error' => 'Para cancelar una operación vendida hace falta el motivo de pérdida.'];
+    } elseif ($estado === 'cancelada') {
+      $motivo = trozo_(trim(txt_(is_array($p['motivo_perdida'] ?? '') ? '' : ($p['motivo_perdida'] ?? ''))), 0, 300);   // opcional si no estaba vendida
+    }
     /* La misma regla de guardarOperacion (28/11/2026): una operación viva tiene que llevar su importe. Aquí no se puede poner. */
     if (in_array($estado, OP_CON_IMPORTE, true) && num_($actual['total'] ?? '') <= 0) {
       return ['ok' => false, 'error' => 'Esta operación todavía no tiene importe: tiene que ponérselo el comercial o dirección antes de moverla de fase.'];
     }
     /* La firma no se hace desde aquí (ver arriba). */
-    $firmadaYa = in_array($antes, OP_ESTADOS_VENDIDA, true) || txt_($actual['fecha_firma'] ?? '') !== '';
-    if (in_array($estado, OP_ESTADOS_VENDIDA, true) && !$firmadaYa) {
+    /* ¿Firma vigente? Una fecha de firma suelta no basta (puede ser de una firma que luego se deshizo a mano):
+       - en fase de vendida, sí;
+       - en propuesta o financiación, nunca (por muy antigua fecha_firma que quede): se firma con «Firmado según proyecto»;
+       - cancelada: solo si conserva la fecha de firma Y su calendario de cobros (deshacer la firma borra los no cobrados),
+         que es la señal de que se canceló estando vendida. Si no, la reactiva dirección con guardarOperacion. */
+    $firmadaYa = $eraVendida || ($antes === 'cancelada' && txt_($actual['fecha_firma'] ?? '') !== '' && count($cobros) > 0);
+    if ($seraVendida && !$firmadaYa) {
       return ['ok' => false, 'error' => 'Esta operación no está firmada. La firma se marca con «Firmado según proyecto» en la ficha del cliente, que pone la fecha de firma y el calendario de cobros.'];
     }
   }
 
   $cambios = [];
   if ($cambiaEstado) $cambios['estado'] = $estado;
+  if ($motivo !== '') $cambios['motivo_perdida'] = $motivo;
   foreach ($fechas as $campo => $v) if (txt_($actual[$campo] ?? '') !== $v) $cambios[$campo] = $v;
   $cambiado = array_keys($cambios);
   if (!$cambios) {
@@ -389,7 +414,7 @@ function accCambiarEstadoOperacion_(array $u, array $p): array {
   /* Lo que arrastra un cambio de estado, igual que en guardarOperacion. Si solo cambian fechas, el cliente no se toca. */
   if ($cambiaEstado) sincronizarEstadoCliente_($u, $r);
   $detalle = $cambiaEstado ? $estado : '';
-  $soloFechas = array_values(array_diff($cambiado, ['estado']));
+  $soloFechas = array_values(array_diff($cambiado, ['estado', 'motivo_perdida']));
   if ($soloFechas) $detalle = trim($detalle . ' · ' . implode(', ', array_map(fn($c) => $c . ' ' . $cambios[$c], $soloFechas)), ' ·');
   registrar_($u, 'editar_operacion', 'OPERACIONES', $actual['id'], $detalle);
   if (function_exists('cerrarAvisosImporte_')) cerrarAvisosImporte_($u, $r);

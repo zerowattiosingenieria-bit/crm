@@ -224,7 +224,11 @@ function despachar_($p): array {
 function asegurarEsquema_(): void {
   try {
     $huella = md5(json_encode(ESQUEMA));
-    if (prop_('ESQUEMA_HUELLA') === $huella) return;
+    if (prop_('ESQUEMA_HUELLA') === $huella) {
+      /* 27/12/2026: si el esquema ya está pero la migración de fecha_estado no llegó a terminar, se reintenta. */
+      if ((prop_('MIGR_OP_FECHA_ESTADO') ?? '') === '') { require_once __DIR__ . '/esquema.php'; migrarFechaEstadoOperaciones_(); }
+      return;
+    }
     require_once __DIR__ . '/esquema.php';
     instalarEsquema_();
     setProp_('ESQUEMA_HUELLA', $huella);

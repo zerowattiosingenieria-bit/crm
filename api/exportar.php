@@ -25,6 +25,8 @@ if (!$buena || !$llave || !hash_equals($buena, $llave)) {
   exit;
 }
 
+/* 27/12/2026: si el espejo llega antes que la primera petición tras un despliegue con columnas nuevas. */
+if (function_exists('asegurarEsquema_')) asegurarEsquema_();
 $tablas = [];
 foreach (ESQUEMA as $t => $cab) {
   if ($t === 'SESIONES') continue;
