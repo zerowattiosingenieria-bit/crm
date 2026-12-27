@@ -49,5 +49,23 @@ $ok(!in_array('contrato firmado.pdf', $noms, true) && !in_array('aceptacion.pdf'
 $ok(portalPuedeVerArchivo_($ccon, $aFoto) && !portalPuedeVerArchivo_($ccon, $aDoc) && !portalPuedeVerArchivo_($ccon, $aAcep) && !portalPuedeVerArchivo_($ccon, $aPro), 'ni los puede descargar por id');
 $ok(!preg_match('/"(total|importe|cuota|precio|margen)"\s*:\s*[1-9]/', json_encode($r['obra'] ?? $r)), 'la obra no lleva importes');
 
+echo "Diario y eventos\n";
+$super = insertar_('USUARIOS', ['id' => 'U-000001', 'nombre' => 'Super', 'usuario' => 'super', 'rol' => 'superadmin', 'activo' => 'si', 'email' => 's@ejemplo.test']);
+$fl = insertar_('ARCHIVOS', ['cliente_id' => $cli['id'], 'obra_id' => $obra['id'], 'clase' => 'factura_luz', 'nombre' => 'factura luz enero.pdf', 'archivo_id' => 'drive-fl' . str_repeat('x', 25)]);
+accVisibleArchivoPortal_($super, ['id' => $fl['id'], 'visible' => true]);
+$ok(!buscar1_('OBRA_EVENTOS', fn($e) => txt_($e['detalle']) === 'factura luz enero.pdf'), 'aprobar un archivo que el cliente no puede ver no lo anuncia en su diario');
+$gar = insertar_('ARCHIVOS', ['cliente_id' => $cli['id'], 'obra_id' => $obra['id'], 'clase' => 'garantia', 'nombre' => 'garantia inversor.pdf', 'archivo_id' => 'drive-ga' . str_repeat('x', 25)]);
+accVisibleArchivoPortal_($super, ['id' => $gar['id'], 'visible' => true]);
+$ev = buscar1_('OBRA_EVENTOS', fn($e) => txt_($e['detalle']) === 'garantia inversor.pdf');
+$ok($ev && normal_($ev['visible_cliente']) === 'si', 'una garantía aprobada sí se anuncia');
+accVisibleArchivoPortal_($super, ['id' => $gar['id'], 'visible' => false]);
+$ev = buscar1_('OBRA_EVENTOS', fn($e) => txt_($e['detalle']) === 'garantia inversor.pdf');
+$ok($ev && normal_($ev['visible_cliente']) === 'no', 'al retirarla, el aviso deja de verse');
+insertar_('OBRA_EVENTOS', ['obra_id' => $obra['id'], 'fecha' => ahora_(), 'cuenta_id' => 'PC-OTRA', 'autor' => 'Otra Subcontrata', 'tipo' => 'nota', 'detalle' => 'nota de la anterior', 'visible_cliente' => 'no']);
+insertar_('OBRA_EVENTOS', ['obra_id' => $obra['id'], 'fecha' => ahora_(), 'cuenta_id' => $ccon['id'], 'autor' => 'Montajes SL', 'tipo' => 'nota', 'detalle' => 'nota mia', 'visible_cliente' => 'no']);
+$r = portalObra_($ccon, ['id' => $obra['id']]);
+$det = array_map(fn($e) => $e['detalle'], $r['obra']['eventos']);
+$ok(in_array('nota mia', $det, true) && !in_array('nota de la anterior', $det, true), 'el instalador no ve lo de una subcontrata anterior');
+
 echo $fallos ? "\n$fallos FALLOS\n" : "\nTodo bien\n";
 exit($fallos ? 1 : 0);

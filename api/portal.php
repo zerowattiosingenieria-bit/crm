@@ -596,6 +596,8 @@ function portalObraCompleta_(array $o, string $para): array {
   }));
   usort($archivos, fn($a, $b) => strcmp(txt_($b['subido']), txt_($a['subido'])));
   $eventos = filtrar_('OBRA_EVENTOS', fn($e) => mismo_($e['obra_id'], $o['id']));
+  /* 27/12/2026: el instalador solo ve lo suyo y lo de Zero Wattios (no lo de una subcontrata anterior si se reasignó la obra). */
+  if ($para === 'contrata') $eventos = array_values(array_filter($eventos, fn($e) => mismo_($e['cuenta_id'] ?? '', $o['contrata_id']) || txt_($e['autor']) === 'Zero Wattios'));
   usort($eventos, fn($a, $b) => strcmp(txt_($b['fecha']), txt_($a['fecha'])));
   $r += [
     'cp' => txt_($cli['cp'] ?? ''), 'email_cliente' => $para === 'zw' ? txt_($cli['email'] ?? '') : '',
@@ -1422,10 +1424,16 @@ function accVisibleArchivoPortal_(array $u, array $p): array {
   $antes = normal_($a['visible_cliente'] ?? '');
   actualizar_('ARCHIVOS', $a['id'], ['visible_cliente' => $si ? 'si' : 'no', 'aprobado_por' => $u['id'], 'aprobado' => ahora_()]);
   /* El diario del cliente se entera en el momento de aprobar, no antes. */
-  if ($si && $antes !== 'si' && txt_($a['obra_id'] ?? '') !== '') {
+  /* 27/12/2026: solo entra en el diario lo que el cliente de verdad puede ver (PORTAL_VE_CLIENTE). */
+  if ($si && $antes !== 'si' && txt_($a['obra_id'] ?? '') !== '' && in_array(normal_($a['clase']), PORTAL_VE_CLIENTE, true)) {
     $o = buscar1_('OBRAS', fn($x) => mismo_($x['id'], $a['obra_id']));
     if ($o) portalEvento_($o, ['id' => $u['id'], 'nombre' => 'Zero Wattios', 'empresa' => 'Zero Wattios'],
       normal_($a['clase']) === 'obra_foto' ? 'foto' : 'documento', normal_($a['clase']) === 'obra_foto' ? 'Foto' : txt_($a['nombre']), true);
+  }
+  /* Si se retira la aprobación, el aviso del diario deja de verse. */
+  if (!$si && $antes === 'si' && txt_($a['obra_id'] ?? '') !== '' && normal_($a['clase']) !== 'obra_foto') {
+    foreach (filtrar_('OBRA_EVENTOS', fn($e) => mismo_($e['obra_id'], $a['obra_id']) && normal_($e['tipo']) === 'documento' && txt_($e['detalle']) === txt_($a['nombre']) && normal_($e['visible_cliente']) === 'si') as $e)
+      actualizar_('OBRA_EVENTOS', $e['id'], ['visible_cliente' => 'no']);
   }
   registrar_($u, $si ? 'portal_aprobar_archivo' : 'portal_denegar_archivo', 'ARCHIVOS', $a['id'], txt_($a['nombre']));
   return ['ok' => true];
