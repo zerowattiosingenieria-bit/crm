@@ -403,6 +403,18 @@ function esComercial_(?array $u): bool {
   return in_array($rol, ['admin', 'superadmin'], true) && normal_($u['area'] ?? '') === 'comercial';
 }
 
+/* 27/12/2026, Nando: «dirección de verdad» = superadmin, Rubén, Fernando y Nando (los mismos que APROBADORES_MENSAJES).
+   Solo ellos ven los documentos de clase «direccion» y pueden validar obras o enseñar archivos al cliente. */
+const DIRECCION_REAL = ['U-000001', 'U-000002', 'U-000003', 'U-000004'];
+function esDireccionReal_(?array $u): bool {
+  if (!$u) return false;
+  return normal_($u['rol'] ?? '') === 'superadmin' || in_array(txt_($u['id'] ?? ''), DIRECCION_REAL, true);
+}
+
+/* 27/12/2026, orden de Nando: «Al cliente hasta nueva orden no se le manda nada». Mientras esté en true,
+   portalCorreo_() retiene todo correo a clientes (sí salen los de subcontratas). Se cambia solo cuando Nando lo diga. */
+const ENVIOS_A_CLIENTE_PAUSADOS = true;
+
 function veGantt_(array $u): bool {
   return in_array(txt_($u['id'] ?? ''), defined('GANTT_USUARIOS') ? GANTT_USUARIOS : [], true);
 }

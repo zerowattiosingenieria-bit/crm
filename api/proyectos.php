@@ -30,7 +30,8 @@ const CLASES_ARCHIVO = ['foto', 'documento', 'proyecto', 'direccion', 'factura_l
 
 /** ¿Puede este usuario saber que existe este archivo? */
 function veArchivo_(array $u, array $a): bool {
-  return normal_($a['clase'] ?? '') !== 'direccion' || (permisos_($u)['alcance'] ?? '') === 'todo';
+  /* 27/12/2026: antes bastaba alcance «todo» (cualquier admin); ahora solo la dirección de verdad. */
+  return normal_($a['clase'] ?? '') !== 'direccion' || ((permisos_($u)['alcance'] ?? '') === 'todo' && esDireccionReal_($u));
 }
 const TOPE_ARCHIVO_MB = 12;        // lo que aguanta cómodamente una petición
 /* 27/12/2026: las fichas (fotos y vídeos de la visita) admiten más; los vídeos llegan ya reescalados desde el móvil. Medido en base64. */

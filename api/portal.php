@@ -1036,6 +1036,13 @@ function portalCorreo_(string $to, string $asunto, string $titulo, string $cuerp
   $to = normal_($to);
   if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) return false;
   $ok = portalCorreosPermitidos_();
+  /* 27/12/2026, Nando: «Al cliente hasta nueva orden no se le manda nada». Se retiene todo lo que no va a una subcontrata,
+     salvo una dirección de prueba puesta a mano en la lista (nunca por «todos»). */
+  $tipoDest = normal_($c['tipo'] ?? 'cliente');
+  if (defined('ENVIOS_A_CLIENTE_PAUSADOS') && ENVIOS_A_CLIENTE_PAUSADOS && !in_array($tipoDest, ['contrata', 'gestoria'], true) && !in_array($to, array_diff($ok, ['*']), true)) {
+    registrar_($c ? portalQuien_($c) : null, 'portal_correo_pausado', 'PORTAL_CUENTAS', $c['id'] ?? '', $asunto . ' → ' . $to);
+    return false;
+  }
   if (!in_array('*', $ok, true) && !in_array($to, $ok, true)) {
     registrar_($c ? portalQuien_($c) : null, 'portal_correo_retenido', 'PORTAL_CUENTAS', $c['id'] ?? '', $asunto . ' → ' . $to);
     return false;
@@ -1309,6 +1316,8 @@ function accGuardarObraPortal_(array $u, array $p): array {
   if (array_key_exists('estado', $d) && $ya) {
     $e = normal_($d['estado']);
     if (!isset(PORTAL_ESTADOS_OBRA[$e])) return ['ok' => false, 'error' => 'Estado no válido.'];
+    /* 27/12/2026: validar una obra (avisa al cliente) solo lo hace la dirección de verdad. */
+    if ($e === 'validada' && normal_($ya['estado']) !== 'validada' && !esDireccionReal_($u)) return ['ok' => false, 'error' => 'Validar una obra solo lo pueden hacer Nando, Rubén o el superadmin.'];
     $cambios['estado'] = $e;
     if ($e === 'validada' && txt_($ya['terminada']) === '') $cambios['terminada'] = ahora_();
     /* Volver a «asignada» (p. ej. una llegada marcada por error) deja la obra como sin empezar. */
@@ -1396,6 +1405,8 @@ function accVisibleArchivoPortal_(array $u, array $p): array {
   $a = buscar1_('ARCHIVOS', fn($x) => mismo_($x['id'], $p['id'] ?? ''));
   if (!$a) return ['ok' => false, 'error' => 'No existe ese archivo.'];
   if (normal_($a['clase']) === 'direccion') return ['ok' => false, 'error' => 'Los documentos de dirección no se enseñan al cliente.'];
+  /* 27/12/2026: enseñar un archivo al cliente solo lo hace la dirección de verdad. */
+  if (!empty($p['visible']) && !esDireccionReal_($u)) return ['ok' => false, 'error' => 'Enseñar archivos al cliente solo lo pueden hacer Nando, Rubén o el superadmin.'];
   if (!empty($p['visible']) && in_array(normal_($a['clase']), PORTAL_NUNCA_CLIENTE, true)) return ['ok' => false, 'error' => 'Nuestro proyecto (y los documentos internos) no se enseñan nunca al cliente.'];
   $si = !empty($p['visible']);
   $antes = normal_($a['visible_cliente'] ?? '');
