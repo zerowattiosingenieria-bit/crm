@@ -1,0 +1,21 @@
+{
+  "name": "Seguimiento de clientes · ZERO WATTIOS",
+  "short_name": "Seguimiento",
+  "start_url": "seguimiento.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#242422",
+  "icons": [
+    {
+      "src": "img/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "img/isotipo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
