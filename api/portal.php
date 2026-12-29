@@ -391,7 +391,8 @@ function portalEspecialidadesOp_(array $op): array {
   $o = [];
   if (in_array($t, ['fv', 'fv_aero', 'bateria', 'cargador'], true) || num_($op['importe_fv']) > 0 || num_($op['paneles_num']) > 0) $o[] = 'fotovoltaica';
   if (in_array($t, ['aero', 'fv_aero'], true) || num_($op['importe_aero']) > 0 || txt_($op['aero_modelo']) !== '') $o[] = 'aerotermia';
-  return $o ?: ['fotovoltaica'];
+  /* 29/12/2026: un trabajo «otro» (radiadores, albañilería…) sin importe ni equipos de placas no pide instalador de fotovoltaica. */
+  return $o ?: ($t === 'otro' ? [] : ['fotovoltaica']);
 }
 
 function portalFechaPrevista_(array $op, array $obras): string {
