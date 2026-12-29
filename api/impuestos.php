@@ -37,7 +37,7 @@ function cuadreModelo_(array $m): array {
   if (txt_($m['titular']) !== 'empresa') return $o;
   $enTrim = fn($f) => ($d = substr(txt_($f['fecha']), 0, 10)) >= $desde && $d <= $hasta;
   if (txt_($m['modelo']) === '303') {
-    $docs = array_filter(leer_('FACTURAS_DOC'), $enTrim);
+    $docs = array_filter(facturasQueCuentan_(), $enTrim);
     $em = array_filter($docs, fn($f) => normal_($f['tipo']) === 'emitida');
     $re = array_filter($docs, fn($f) => normal_($f['tipo']) === 'recibida');
     $s = fn($l, $c) => array_sum(array_map(fn($f) => num_($f[$c]), $l));
@@ -66,7 +66,7 @@ function cuadreModelo_(array $m): array {
 function revisarIvaTrimestre_(int $anio, string $periodo): array {
   [$desde, $hasta] = trimestreFechas_($anio, $periodo);
   $o = [];
-  foreach (leer_('FACTURAS_DOC') as $f) {
+  foreach (facturasQueCuentan_() as $f) {
     $d = substr(txt_($f['fecha']), 0, 10);
     if ($d < $desde || $d > $hasta || normal_($f['tipo']) !== 'recibida') continue;
     $b = num_($f['base']); $i = num_($f['iva']); $t = num_($f['total']);

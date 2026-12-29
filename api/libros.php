@@ -47,7 +47,7 @@ function librosAsientos_(): array {
     if ($l) $as[] = ['fecha' => $fecha, 'concepto' => $concepto, 'doc' => $doc, 'lineas' => $l];
   };
   $r2 = fn($x) => round((float)$x, 2);
-  $facturas = indexar_(leer_('FACTURAS_DOC'));
+  $facturas = indexar_(facturasQueCuentan_());
   $banco = indexar_(leer_('BANCO'));
   $casados = leer_('CASADOS');
 

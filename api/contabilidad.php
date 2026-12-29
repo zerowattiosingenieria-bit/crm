@@ -49,7 +49,8 @@ function accFacturasDoc_(array $u, array $p): array {
       return (bool)$toks;
     }));
     $lista = ordenar_($lista, fn($a, $b) => comparar_(txt_($b['fecha']), txt_($a['fecha'])));
-    return ['ok' => true, 'facturas' => array_map('facturaDocLigera_', array_slice($lista, 0, 200)), 'busqueda' => $q];
+    $no = facturasQueNoCuentan_();
+    return ['ok' => true, 'facturas' => array_map(fn($f) => facturaDocLigera_($f) + ['no_cuenta' => $no[txt_($f['id'])] ?? ''], array_slice($lista, 0, 200)), 'busqueda' => $q];
   }
   $lista = array_values(array_filter(leer_('FACTURAS_DOC'), function ($f) use ($desde, $hasta) {
     $fe = txt_($f['fecha']);
@@ -58,7 +59,8 @@ function accFacturasDoc_(array $u, array $p): array {
     return true;
   }));
   $lista = ordenar_($lista, fn($a, $b) => comparar_(txt_($b['fecha']) . txt_($b['creado']), txt_($a['fecha']) . txt_($a['creado'])));
-  return ['ok' => true, 'facturas' => array_map('facturaDocLigera_', $lista)];
+  $no = facturasQueNoCuentan_();   /* duplicadas: se ven, pero no suman */
+  return ['ok' => true, 'facturas' => array_map(fn($f) => facturaDocLigera_($f) + ['no_cuenta' => $no[txt_($f['id'])] ?? ''], $lista)];
 }
 
 /** Una factura con su texto completo y sus líneas. */
@@ -280,6 +282,57 @@ function restoFactura_(array $f, ?array $todos = null): float {
     $usado += num_($c['importe']);
   }
   return redondear_(abs(num_($f['total'])) - $usado, 2);
+}
+
+/**
+ * 29/12/2026 (Nando): las facturas marcadas como duplicadas (la misma, subida dos veces), las versiones
+ * sustituidas y lo que no es factura NO suman en ningún total. Se marcan con un casado «otro» de 0 €
+ * cuya nota lo dice. Una rectificativa o una anulada por otra SÍ cuentan (se compensan entre ellas).
+ * Devuelve [id de FACTURAS_DOC => nota].
+ */
+function facturasQueNoCuentan_(?array $casados = null): array {
+  $o = [];
+  foreach ($casados ?? leer_('CASADOS') as $c) {
+    if (txt_($c['medio']) !== 'otro' || num_($c['importe']) != 0) continue;
+    if (preg_match('/^\s*(duplicada|versi[oó]n anterior)\b|no contar|no es (una )?factura/iu', txt_($c['notas']))) $o[txt_($c['factura_doc_id'])] = txt_($c['notas']);
+  }
+  return $o;
+}
+/** Las facturas que sí cuentan para totales, IVA, libros y gestoría. */
+function facturasQueCuentan_(): array {
+  $no = facturasQueNoCuentan_();
+  return array_values(array_filter(leer_('FACTURAS_DOC'), fn($f) => !isset($no[txt_($f['id'])])));
+}
+/** Número de factura sin adornos, o '' si no identifica (vacío, sin cifras, corto o el código postal de la empresa mal leído). */
+function numeroFacturaFiable_($n): string {
+  $k = preg_replace('/[^a-z0-9]/', '', normal_(txt_($n)));
+  return strlen($k) >= 5 && preg_match('/\d{3}/', $k) && $k !== '28760' ? $k : '';
+}
+/**
+ * Marca solas las duplicadas seguras: mismo tipo, mismo número, mismo total y fechas a menos de 10 días.
+ * Se queda la que ya está casada con el banco (o la más antigua) y la otra se marca «No contar».
+ */
+function marcarDuplicadas_(array $u): int {
+  $t = leer_('CASADOS'); $no = facturasQueNoCuentan_($t); $grupos = []; $conCasado = [];
+  foreach ($t as $c) $conCasado[txt_($c['factura_doc_id'])] = 1;
+  foreach (leer_('FACTURAS_DOC') as $f) {
+    $num = numeroFacturaFiable_($f['numero']); $tot = num_($f['total']);
+    if ($num === '' || $tot == 0 || isset($no[txt_($f['id'])])) continue;
+    $grupos[(txt_($f['tipo']) === 'emitida' ? 'E' : 'R') . '|' . $num . '|' . number_format($tot, 2, '.', '')][] = $f;
+  }
+  $n = 0;
+  foreach ($grupos as $l) {
+    if (count($l) < 2) continue;
+    usort($l, fn($a, $b) => (isset($conCasado[$b['id']]) <=> isset($conCasado[$a['id']])) ?: strcmp(txt_($a['id']), txt_($b['id'])));
+    $buena = array_shift($l);
+    foreach ($l as $f) {
+      if (isset($conCasado[txt_($f['id'])])) continue;   /* las dos casadas con algo: que lo mire una persona */
+      if (abs(strtotime(txt_($f['fecha'])) - strtotime(txt_($buena['fecha']))) > 10 * 86400) continue;
+      if (casarTrozo_($u, $f, 'otro', '', 0, '', 'DUPLICADA de ' . $buena['id'] . ' (misma factura registrada dos veces). No contar.') !== '') continue;
+      recalcularCasada_($u, $f['id']); $n++;
+    }
+  }
+  return $n;
 }
 
 /** Recalcula el estado de la factura a partir de sus casados. */
@@ -579,7 +632,7 @@ function accAplicarSugerenciaCasado_(array $u, array $p): array {
 function accAutoCasar_(array $u, array $p): array {
   exigir_($u, 'finanzas');
   asegurarCasados_();
-  $res = ['exactas' => 0, 'agrupadas' => 0, 'fraccionadas' => 0];
+  $res = ['exactas' => 0, 'agrupadas' => 0, 'fraccionadas' => 0, 'duplicadas' => marcarDuplicadas_($u)];
   $banco = leer_('BANCO');
   $ignorar = '/traspaso|n[oó]mina|seg\.?\s*social|tgss|aeat|agencia tributaria|hacienda|impuesto|pr[eé]stamo|liquidaci[oó]n/i';
   $pendientes = function () { $t = leer_('CASADOS'); return array_values(array_filter(leer_('FACTURAS_DOC'), fn($f) => num_($f['total']) != 0 && restoFactura_($f, $t) > TOLERANCIA_CASAR)); };
@@ -962,8 +1015,9 @@ function accCuadreContable_(array $u, array $p): array {
   $fac = ['emitida' => ['n' => 0, 'total' => 0.0, 'casado' => 0.0, 'pendiente' => 0.0, 'n_pendiente' => 0],
           'recibida' => ['n' => 0, 'total' => 0.0, 'casado' => 0.0, 'pendiente' => 0.0, 'n_pendiente' => 0]];
   $iva = []; $avisos = []; $sinImporte = 0; $fechaRara = 0; $noCuadra = 0; $viejas = 0; $vistos = []; $dups = 0; $deMas = 0;
-  $docs = leer_('FACTURAS_DOC');
+  $docs = leer_('FACTURAS_DOC'); $noCuentan = facturasQueNoCuentan_($t);
   foreach ($docs as $f) {
+    if (isset($noCuentan[txt_($f['id'])])) continue;   /* duplicadas y versiones sustituidas */
     $fe = txt_($f['fecha']); $tipo = txt_($f['tipo']) === 'emitida' ? 'emitida' : 'recibida';
     if ($fe === '' || $fe < '2020-01-01' || $fe > substr(hoyISO_(), 0, 4) . '-12-31') $fechaRara++;
     if (!$enRango($fe)) continue;
@@ -1045,6 +1099,7 @@ function accDineroCliente_(array $u, array $p): array {
   $facturas = array_values(array_map(fn($f) => array_diff_key($f, ['_fila' => 1]) + ['doc_id' => $conDoc['F' . $f['id']] ?? ''], array_filter(leer_('FACTURAS'), $deEl)));
   $gastos = array_values(array_map(fn($g) => array_diff_key($g, ['_fila' => 1]) + ['doc_id' => $conDoc['G' . $g['id']] ?? ''], array_filter(leer_('GASTOS'), fn($g) => in_array(txt_($g['operacion_id']), $opIds, true))));
   $cobros = array_values(array_map(fn($c) => array_diff_key($c, ['_fila' => 1]), array_filter(leer_('COBROS'), fn($c) => in_array(txt_($c['operacion_id']), $opIds, true))));
+  $noCuentan = facturasQueNoCuentan_($t); $docs = array_values(array_filter($docs, fn($d) => !isset($noCuentan[txt_($d['id'])])));
   usort($docs, fn($a, $b) => strcmp(txt_($b['fecha']), txt_($a['fecha'])));
   return ['ok' => true, 'documentos' => $docs, 'facturas' => $facturas, 'gastos' => $gastos, 'cobros' => $cobros];
 }

@@ -107,7 +107,7 @@ function gestoriaResumen_(array $c, array $p): array {
   };
   $tot = ['emi_base' => 0.0, 'emi_iva' => 0.0, 'emi_total' => 0.0, 'rec_base' => 0.0, 'rec_iva' => 0.0, 'rec_total' => 0.0, 'rec_irpf' => 0.0, 'emi_irpf' => 0.0];
   $nombres = [];
-  foreach (leer_('FACTURAS_DOC') as $f) {
+  foreach (facturasQueCuentan_() as $f) {
     $fe = txt_($f['fecha']); if ($fe === '' || !$en($fe)) continue;
     $k = $mes($fe);
     if (txt_($f['tipo']) === 'emitida') {
@@ -173,7 +173,7 @@ function gestoriaFacturas_(array $c, array $p): array {
       'concepto' => $m ? txt_($m['concepto']) : txt_($x['notas']), 'importe' => num_($x['importe']), 'mov_importe' => $m ? num_($m['importe']) : null, 'banco_id' => txt_($x['banco_id'])];
   }
   $lista = [];
-  foreach (leer_('FACTURAS_DOC') as $f) {
+  foreach (facturasQueCuentan_() as $f) {
     $fe = txt_($f['fecha']);
     if ($d !== '' && strcmp($fe, $d) < 0) continue;
     if (strcmp($fe, $h) > 0) continue;

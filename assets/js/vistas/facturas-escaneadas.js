@@ -451,7 +451,8 @@ export async function vistaFacturasEscaneadas({enHub = false} = {}) {
     poner(lista, cargando('Cargando facturas…'));
     const r = await api.pedir('facturasDoc', busca.q ? {q: busca.q} : {desde: rango.desde || '', hasta: rango.hasta || ''});
     const fs = r.facturas || [];
-    const rec = fs.filter(x => x.tipo !== 'emitida'), emi = fs.filter(x => x.tipo === 'emitida');
+    const vale = fs.filter(x => !x.no_cuenta), dup = fs.length - vale.length;   /* las duplicadas se ven, pero no suman */
+    const rec = vale.filter(x => x.tipo !== 'emitida'), emi = vale.filter(x => x.tipo === 'emitida');
     const s = (l, c) => l.reduce((a, x) => a + num(x[c]), 0);
     const t = tabla([
       {clave: 'fecha', et: 'Fecha', pinta: x => fechaCorta(x.fecha)},
@@ -468,7 +469,7 @@ export async function vistaFacturasEscaneadas({enHub = false} = {}) {
     ], soloSinCasar.v ? fs.filter(x => x.casada !== 'si') : fs, {alPulsar: abrir, csv: 'Facturas_escaneadas.csv', vacio: 'Aún no hay facturas escaneadas en estas fechas.'});
     poner(lista,
       await tarjetaSugerencias(recargar),
-      kpis([kpi('Facturas', String(fs.length)),
+      kpis([kpi('Facturas', String(vale.length), dup ? dup + ' duplicadas que no suman' : ''),
         kpi('Recibidas · base', eur2(s(rec, 'base')), 'IVA soportado ' + eur2(s(rec, 'iva'))),
         kpi('Emitidas · base', eur2(s(emi, 'base')), 'IVA repercutido ' + eur2(s(emi, 'iva'))),
         kpi('Sin casar con banco, tarjeta o efectivo', String(fs.filter(x => x.casada !== 'si').length),
@@ -477,7 +478,7 @@ export async function vistaFacturasEscaneadas({enHub = false} = {}) {
       tarjeta(busca.q ? 'Resultado de buscar «' + busca.q + '» en todas las fechas (' + fs.length + ')' : 'Facturas escaneadas', t, {sinRelleno: true,
         acciones: [h('button.btn.mini.primario', {onclick: async ev => {
             ev.target.disabled = true; ev.target.textContent = 'Casando…';
-            try { const r = await api.pedir('autoCasar', {}); aviso('Casadas: ' + r.exactas + ' por importe, ' + r.agrupadas + ' en transferencias agrupadas, ' + r.fraccionadas + ' pagadas en varias veces. Quedan ' + r.pendientes + ' por revisar.'); }
+            try { const r = await api.pedir('autoCasar', {}); aviso('Casadas: ' + r.exactas + ' por importe, ' + r.agrupadas + ' en transferencias agrupadas, ' + r.fraccionadas + ' pagadas en varias veces' + (r.duplicadas ? ', ' + r.duplicadas + ' duplicadas apartadas' : '') + '. Quedan ' + r.pendientes + ' por revisar.'); }
             catch (e) { aviso(e.message, 'error'); }
             recargar();
           }}, 'Casar todo automáticamente'),
@@ -502,6 +503,7 @@ const MEDIO = {banco: 'Banco', tarjeta: 'Tarjeta', efectivo: 'Efectivo (caja)', 
 const VERDE = '#3f7d0b', NARANJA = '#b45309', ROJO = '#b42318';
 
 function estadoCasada(x) {
+  if (x.no_cuenta) return h('span.nota', {title: x.no_cuenta}, /duplicada/i.test(x.no_cuenta) ? 'Duplicada · no suma' : 'No suma');
   if (x.casada === 'si') return h('span', {estilo: {color: VERDE, fontWeight: '600'}}, '✓ ' + (MEDIO[x.medio_pago] || x.medio_pago || 'Casada'));
   if (x.casada === 'parcial') return h('span', {estilo: {color: NARANJA, fontWeight: '600'}, title: x.revisar || ''}, '◐ ' + eur2(x.importe_casado) + ' de ' + eur2(x.total));
   return h('span', {estilo: {color: NARANJA, fontWeight: '600'}, title: x.revisar || ''}, '● Sin casar');
@@ -787,7 +789,7 @@ function panelGestoria(rango) {
     poner(estado, h('span.cargando'), ' Preparando…');
     await Promise.all([script(JSPDF), script(JSZIP)]); await script(AUTOTABLE);
     const [lf, cuadre, bs] = await Promise.all([api.pedir('facturasDoc', r), api.pedir('cuadreContable', r), api.pedir('bancoSinFactura', r)]);
-    const fs = lf.facturas || [];
+    const fs = (lf.facturas || []).filter(f => !f.no_cuenta);   /* a la gestoría no le van duplicadas */
     const p = pdfGestoria(r, fs, cuadre, bs.movimientos || []);
     return {r, fs, cuadre, movs: bs.movimientos || [], ...p, nombre: 'ZeroWattios_contabilidad_' + (r.desde || 'inicio') + '_' + r.hasta};
   };
