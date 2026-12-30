@@ -14,6 +14,10 @@
 const HOJAS_PARA = 'fernandogarcia@zerowattios.com';
 /* Firmas desde este día. Vacío = apagado. */
 const HOJAS_DESDE = '2026-12-30';
+/* Bomba de circulación más potente a partir de estos m² de casa o de estos kW de máquina (cambiable en la propiedad
+   HOJAS_PEDIDO_BOMBA = «m2;kW»). Nando 30/12/2026: «la tirada larga tiene que ver con la potencia y los metros de la casa». */
+const HOJAS_BOMBA_M2 = 200;
+const HOJAS_BOMBA_KW = 19;
 const HOJAS_POR_CONFIRMAR = 'POR CONFIRMAR';
 const HOJAS_CLAUSULA = 'Todo el material debe ser NUEVO. No se admite material reparado, reacondicionado ni usado. '
   . 'Si algún equipo o pieza solo se pudiera servir reparado, hay que consultarlo antes con ZERO WATTIOS INGENIERÍA, S.L. '
@@ -45,7 +49,7 @@ function hojaLitros_($v): string {
 }
 
 /** Filas [etiqueta, valor] de cada hoja. Valor '' = por confirmar. */
-function hojaFilas_(array $o, string $que): array {
+function hojaFilas_(array $o, string $que, array $cli = []): array {
   if ($que === 'fv') {
     $n = (int)num_($o['paneles_num'] ?? 0); $wp = num_($o['panel_wp'] ?? 0); $mod = txt_($o['panel_modelo'] ?? '');
     $panel = $mod;
@@ -70,17 +74,28 @@ function hojaFilas_(array $o, string $que): array {
   $mod = txt_($o['aero_modelo'] ?? ''); $kw = num_($o['aero_kw'] ?? 0); $uds = 1;
   if (preg_match('/^\s*(\d)\s*[x×]\s*(.+)$/iu', $mod, $m)) { $uds = (int)$m[1]; $mod = trim($m[2]); }
   $maq = $mod === '' ? '' : $uds . ($uds > 1 ? ' uds · ' : ' ud · ') . $mod . ($kw > 0 && $uds === 1 && !preg_match('/\d/', $mod) ? ' · ' . hojaNum_($kw) . ' kW' : '');
-  $ti = ['si' => 'SÍ. Incluir bomba de circulación más potente', 'no' => 'NO. Vale la bomba estándar'][normal_($o['tirada_larga'] ?? '')] ?? '';
-  if (normal_($o['tirada_larga'] ?? '') === 'si' && num_($o['tirada_metros'] ?? 0) > 0) $ti .= ' (tirada de unos ' . hojaNum_($o['tirada_metros'], 0) . ' m)';
+  $m2 = num_($cli['m2'] ?? 0); $kwTot = $kw > 0 && $uds > 1 && $kw < 23 ? $kw * $uds : $kw;
   $te = ['no' => 'NO HACE FALTA', 'inalambrico' => 'SÍ · INALÁMBRICO', 'cableado' => 'SÍ · CABLEADO'][normal_($o['termostato'] ?? '')] ?? '';
   return [
     ['Máquina', $maq],
     ['Conexión', hojaFase_($mod)],
     ['Depósito de ACS', hojaLitros_($o['deposito_acs'] ?? '')],
     ['Depósito de inercia', hojaLitros_($o['deposito_inercia'] ?? '')],
-    ['Tirada larga', $ti],
+    ['Superficie de la casa', $m2 > 0 ? hojaNum_($m2, 0) . ' m²' : ''],
+    ['Bomba de circulación', hojaBomba_($o, $m2, $kwTot)],
     ['Termostato', $te],
   ];
+}
+
+/** Bomba estándar o más potente: lo marcado a mano; si no, por los m² de la casa y los kW de la máquina. '' = faltan datos. */
+function hojaBomba_(array $o, float $m2, float $kw): string {
+  $e = normal_($o['bomba_circulacion'] ?? '');
+  $lim = array_map('num_', explode(';', function_exists('prop_') ? (string)(prop_('HOJAS_PEDIDO_BOMBA') ?? '') : ''));
+  $lm = ($lim[0] ?? 0) > 0 ? $lim[0] : HOJAS_BOMBA_M2; $lk = ($lim[1] ?? 0) > 0 ? $lim[1] : HOJAS_BOMBA_KW;
+  if ($e === '') $e = $m2 >= $lm || $kw >= $lk ? 'potente' : ($m2 > 0 && $kw > 0 ? 'estandar' : '');
+  if ($e === '') return '';
+  $por = implode(' y ', array_filter([$m2 > 0 ? 'casa de ' . hojaNum_($m2, 0) . ' m²' : '', $kw > 0 ? 'máquina de ' . hojaNum_($kw) . ' kW' : '']));
+  return ($e === 'potente' ? 'MÁS POTENTE QUE LA ESTÁNDAR' : 'ESTÁNDAR') . ($por !== '' ? ' (' . $por . ')' : '');
 }
 
 /** Coplanar o plana: lo que se marque en la operación; si no, por el tipo de cubierta. */
@@ -159,7 +174,7 @@ function hojaPdf_(array $o, array $cli, string $que, array $fotos = []): string 
 
   /* materiales */
   $par = false;
-  foreach (hojaFilas_($o, $que) as [$et, $val]) {
+  foreach (hojaFilas_($o, $que, $cli) as [$et, $val]) {
     $y = $pdf->GetY(); $falta = $val === '';
     $pdf->SetFont('Helvetica', 'B', 11);
     $txt = $L($falta ? HOJAS_POR_CONFIRMAR : $val);
@@ -202,7 +217,7 @@ function hojaPdf_(array $o, array $cli, string $que, array $fotos = []): string 
       $pdf->SetFont('Helvetica', 'B', 11); $pdf->SetTextColor(160, 80, 0); $pdf->Cell(180, 6, $L('FALTA LA FOTO DE OPENSOLAR CON LA DISTRIBUCIÓN'), 0, 0, 'C');
     }
   } else {
-    $nota = 'Notas: ' . 'la bomba de circulación se elige según la tirada indicada arriba. Si hay duda con la bomba o el termostato, consultadnos antes de servir.';
+    $nota = 'Notas: ' . 'la potencia de la bomba de circulación la calcula el proveedor con los metros de la casa y la potencia de la máquina. Que nos diga el modelo antes de servir.';
     $pdf->SetX(15); $pdf->SetFont('Helvetica', '', 9.5); $pdf->SetTextColor(...$GRIS); $pdf->MultiCell(180, 4.7, $L($nota));
   }
   $clausula(); $pie(1, $paginas);
@@ -244,7 +259,7 @@ function enviarHojasPedido_(array $o, bool $completa = false): array {
   foreach (['fv' => 'fotovoltaica', 'aero' => 'aerotermia'] as $k => $nombre) {
     if (!hojaLleva_($o, $k)) continue;
     [$fotos, $pdfs] = $k === 'fv' ? hojaFotos_(txt_($cli['id'])) : [[], []];
-    $f = hojaFaltan_(hojaFilas_($o, $k), $k, $fotos ?: $pdfs);
+    $f = hojaFaltan_(hojaFilas_($o, $k, $cli), $k, $fotos ?: $pdfs);
     if ($f) $faltan[$nombre] = $f;
     $adj[] = ['nombre' => "Pedido $nombre $limpio.pdf", 'base64' => base64_encode(hojaPdf_($o, $cli, $k, $fotos)), 'mime' => 'application/pdf'];
     foreach ($pdfs as $x) $adj[] = $x;
@@ -290,7 +305,7 @@ function ticHojasPedido_(): array {
     if ($antes) {   // ya salió con huecos: solo se repite cuando no falta nada
       $hayFoto = (bool)array_filter(leer_('ARCHIVOS'), fn($a) => mismo_($a['cliente_id'] ?? '', $o['cliente_id'])
         && (normal_($a['clase'] ?? '') === 'distribucion_placas' || normal_($a['tipo_doc'] ?? '') === 'distribucion_placas'));
-      $f = array_merge(hojaLleva_($o, 'fv') ? hojaFaltan_(hojaFilas_($o, 'fv'), 'fv', $hayFoto ? [1] : []) : [], hojaLleva_($o, 'aero') ? hojaFaltan_(hojaFilas_($o, 'aero'), 'aero', []) : []);
+      $f = array_merge(hojaLleva_($o, 'fv') ? hojaFaltan_(hojaFilas_($o, 'fv'), 'fv', $hayFoto ? [1] : []) : [], hojaLleva_($o, 'aero') ? hojaFaltan_(hojaFilas_($o, 'aero', buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $o['cliente_id'])) ?: []), 'aero', []) : []);
       if ($f) continue;
     }
     try {

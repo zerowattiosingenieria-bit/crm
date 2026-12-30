@@ -55,9 +55,8 @@ const camposOperacion = (cliente) => [
    opciones: [['teja', 'Teja'], ['chapa', 'Chapa'], ['plana', 'Plana'], ['pizarra', 'Pizarra'], ['suelo', 'Suelo']]},
   {id: 'estructura_tipo', et: 'Estructura de las placas', tipo: 'select', vacio: 'Según la cubierta',
    opciones: [['coplanar', 'Coplanar'], ['plana', 'Plana (inclinada con lastre)']]},
-  {id: 'tirada_larga', et: '¿Mucha tirada de tubería?', tipo: 'select', vacio: 'Por confirmar',
-   opciones: [['no', 'No'], ['si', 'Sí, bomba más potente']], ayuda: 'Sale en la hoja de pedido de aerotermia'},
-  {id: 'tirada_metros', et: 'Metros de tirada', tipo: 'numero'},
+  {id: 'bomba_circulacion', et: 'Bomba de circulación', tipo: 'select', vacio: 'Automática (m² y kW)',
+   opciones: [['estandar', 'Estándar'], ['potente', 'Más potente']], ayuda: 'Sin tocar, la decide la hoja de pedido con los m² de la casa y los kW de la máquina'},
   {id: 'termostato', et: 'Termostato', tipo: 'select', vacio: 'Por confirmar',
    opciones: [['no', 'No hace falta'], ['inalambrico', 'Inalámbrico'], ['cableado', 'Cableado']], ayuda: 'Sale en la hoja de pedido de aerotermia'},
 
