@@ -53,6 +53,17 @@ const camposOperacion = (cliente) => [
   {id: 'suelo_radiante', et: 'Suelo radiante', tipo: 'select', opciones: [['no', 'No'], ['si', 'Sí']]},
   {id: 'tejado', et: 'Cubierta', tipo: 'select',
    opciones: [['teja', 'Teja'], ['chapa', 'Chapa'], ['plana', 'Plana'], ['pizarra', 'Pizarra'], ['suelo', 'Suelo']]},
+  {id: 'estructura_tipo', et: 'Estructura de las placas', tipo: 'select', vacio: 'Según la cubierta',
+   opciones: [['coplanar', 'Coplanar'], ['plana', 'Plana (inclinada con lastre)']]},
+  {id: 'bomba_circulacion', et: 'Bomba de circulación', tipo: 'select', vacio: 'Automática (m² y kW)',
+   opciones: [['estandar', 'Estándar'], ['potente', 'Más potente']], ayuda: 'Sin tocar, la decide la hoja de pedido con los m² de la casa y los kW de la máquina'},
+  {id: 'termostato', et: 'Termostato', tipo: 'select', vacio: 'Por confirmar',
+   opciones: [['no', 'No hace falta'], ['inalambrico', 'Inalámbrico'], ['cableado', 'Cableado']], ayuda: 'Sale en la hoja de pedido de aerotermia'},
+
+  {separador: 'Luz de la casa (hoja de instalación)'},
+  {id: 'suministro_fase', et: 'Suministro', tipo: 'select', vacio: 'Por confirmar', opciones: [['mono', 'Monofásico'], ['tri', 'Trifásico']]},
+  {id: 'cuadro_potencia', et: 'Potencia del cuadro', ayuda: 'Interruptor general: amperios o kW'},
+  {id: 'potencia_recomendada', et: 'Potencia recomendada (kW)', tipo: 'numero', paso: '0.01', ayuda: 'Si no hace falta subir, pon la contratada'},
 
   {separador: 'Cierre'},
   {id: 'precio_ajustado', et: '¿Se ha bajado el precio estándar?', tipo: 'select',

@@ -1,0 +1,55 @@
+<?php
+/* Hoja de instalación (30/12/2026). Contra una base DE PRUEBA. */
+$dsn = getenv('ZW_PRUEBA_DSN') ?: '';
+if (!preg_match('/dbname=[^;]*prueba/i', $dsn)) { fwrite(STDERR, "Falta ZW_PRUEBA_DSN de prueba.\n"); exit(2); }
+$GLOBALS['ZW_PRUEBAS'] = true; $GLOBALS['ZW_CORREOS'] = [];
+$GLOBALS['ZW_DB_CFG'] = ['dsn' => $dsn, 'usuario' => getenv('ZW_PRUEBA_USUARIO') ?: '', 'clave' => getenv('ZW_PRUEBA_CLAVE') ?: ''];
+$im = imagecreatetruecolor(400, 300); ob_start(); imagejpeg($im); $JPG = ob_get_clean(); $GLOBALS['BAJADOS'] = [];
+$GLOBALS['ZW_GOOGLE'] = function ($s, $p) use ($JPG) { if (isset($p['id'])) $GLOBALS['BAJADOS'][] = $p['id']; return ['ok' => true, 'id' => 'drive-' . uniqid(), 'existe' => true, 'base64' => base64_encode($JPG), 'mime' => 'image/jpeg', 'nombre' => 'd.jpg', 'resultado' => [], 'archivo' => ['id' => 'drive-' . uniqid(), 'bytes' => 1]]; };
+require __DIR__ . '/../api/cargar.php';
+$fallos = 0; $ok = function ($c, $n) use (&$fallos) { echo ($c ? '  ok · ' : '  FALLA · ') . $n . "\n"; if (!$c) $fallos++; };
+foreach (db_()->query("SHOW TABLES LIKE 'zw\\_%'")->fetchAll(PDO::FETCH_COLUMN) as $t) db_()->exec("DROP TABLE `$t`");
+instalarEsquema_(); olvidarTodo_();
+insertar_('USUARIOS', ['id' => 'U-000001', 'nombre' => 'Super', 'usuario' => 'super', 'rol' => 'superadmin', 'activo' => 'si']);
+$rob = insertar_('USUARIOS', ['id' => 'U-000007', 'nombre' => 'Rober Prueba', 'usuario' => 'rober', 'email' => 'rober@prueba.es', 'rol' => 'comercial', 'activo' => 'si']);
+$otro = insertar_('USUARIOS', ['id' => 'U-000008', 'nombre' => 'Otro', 'usuario' => 'otro', 'email' => 'otro@prueba.es', 'rol' => 'comercial', 'activo' => 'si']);
+$viejo = '2026-12-31 10:00:00';
+$c1 = insertar_('CLIENTES', ['nombre' => 'Ana', 'direccion' => 'C. Uno, 1', 'municipio' => 'Madrid', 'estado' => 'ganado', 'comercial_id' => 'U-000007', 'm2' => 150]);
+$c2 = insertar_('CLIENTES', ['nombre' => 'Luis', 'direccion' => 'C. Dos, 2', 'municipio' => 'Madrid', 'estado' => 'ganado', 'comercial_id' => 'U-000007']);
+$base = ['tipo' => 'fv_aero', 'estado' => 'firmada', 'fecha_firma' => '2027-01-04', 'comercial_id' => 'U-000007', 'creado' => '2027-01-04', 'total' => 12345.67, 'modificado' => '2026-12-01 10:00:00',
+  'paneles_num' => 12, 'panel_modelo' => 'Hanersun', 'panel_wp' => 630, 'inversor_modelo' => 'SolaX X1-VAST', 'inversor_kw' => 10, 'tejado' => 'teja', 'aero_modelo' => 'Domusa 16 HT monofásica', 'aero_kw' => 16, 'deposito_acs' => 200, 'deposito_inercia' => 100];
+$o1 = insertar_('OPERACIONES', $base + ['cliente_id' => $c1['id']]); $o2 = insertar_('OPERACIONES', $base + ['cliente_id' => $c2['id']]);
+$c3 = insertar_('CLIENTES', ['nombre' => 'Vieja', 'direccion' => 'C. Tres, 3', 'comercial_id' => 'U-000007']); $o3 = insertar_('OPERACIONES', ['fecha_firma' => '2026-12-22'] + $base + ['cliente_id' => $c3['id']]);
+$tic = function ($f) { olvidarTodo_(); $GLOBALS['ZW_CORREOS'] = []; $h = ticHojaInstalacion_(new DateTime($f, new DateTimeZone('Europe/Madrid'))); olvidarTodo_(); return [$h, $GLOBALS['ZW_CORREOS']]; };
+[$h] = $tic('2027-01-05 12:00'); $ok(!$h, 'al día siguiente de firmar, nada');
+[$h] = $tic('2027-01-09 12:00'); $ok(!$h, 'en fin de semana no se escribe al comercial');
+[$h] = $tic('2027-01-07 22:00'); $ok(!$h, 'de noche tampoco');
+[$h, $m] = $tic('2027-01-07 10:00');
+$ok(count($m) === 1 && $m[0]['to'] === 'rober@prueba.es' && $m[0]['cc'] === 'fernandogarcia@zerowattios.com', 'un solo correo al comercial con todas sus obras, copia a Nando');
+$t = $m[0]['body']; $ok(str_contains($t, 'C. Uno, 1') && str_contains($t, 'C. Dos, 2') && !str_contains($t, 'C. Tres'), 'las dos obras, sin las antiguas');
+$ok(str_contains($t, 'dónde va la máquina') && str_contains($t, 'tubos') && str_contains($t, 'OpenSolar') && str_contains($t, 'recomienda') && str_contains($t, 'monofásica o trifásica') && str_contains($t, 'cuadro'), 'dice todo lo que falta');
+$ok(!preg_match('/€|12\.?345/', $t), 'sin precios');
+[$h] = $tic('2027-01-08 10:00'); $ok(!$h, 'no se repite');
+[$h, $m] = $tic('2027-01-11 10:00'); $ok(count($m) === 1 && $m[0]['to'] === 'fernandogarcia@zerowattios.com' && empty($m[0]['cc']), 'a los 3 días se avisa solo a Nando');
+[$h] = $tic('2027-01-12 10:00'); $ok(!$h, 'y una sola vez');
+$uR = buscar1_('USUARIOS', fn($x) => $x['id'] === 'U-000007'); $uO = buscar1_('USUARIOS', fn($x) => $x['id'] === 'U-000008');
+$d = ['operacion_id' => $o1['id'], 'suministro_fase' => 'mono', 'cuadro_potencia' => 'IGA 40 A', 'potencia_contratada' => '4,6', 'potencia_recomendada' => '7.6', 'termostato' => 'inalambrico', 'total' => 1, 'estado' => 'cerrada'];
+$ok(empty(accGuardarDatosInstalacion_($uO, $d)['ok']) && empty(accFaltaInstalacion_($uO, ['cliente_id' => $c1['id']])['ok']), 'otro comercial no lo ve ni lo cambia');
+$ok(!empty(accGuardarDatosInstalacion_($uR, $d)['ok']), 'su comercial sí guarda'); olvidarTodo_();
+$x = buscar1_('OPERACIONES', fn($y) => mismo_($y['id'], $o1['id'])); $ok(num_($x['total']) == 12345.67 && $x['estado'] === 'firmada' && num_($x['potencia_recomendada']) == 7.6, 'sin tocar importe ni estado');
+$ok(empty(accGuardarDatosInstalacion_($uR, ['operacion_id' => $o1['id'], 'potencia_recomendada' => '7600'])['ok']), 'potencia en vatios: la rechaza');
+$sube = fn($id, $x) => insertar_('ARCHIVOS', $x + ['cliente_id' => $c1['id'], 'archivo_id' => $id, 'mime' => 'image/jpeg', 'subido' => $viejo, 'nombre' => $id . '.jpg', 'clase' => 'foto']);
+$sube('cuadro', ['tipo_doc' => 'foto_cuadro']); $sube('placas', ['clase' => 'distribucion_placas']); $sube('dni', ['tipo_doc' => 'dni', 'clase' => 'dni']); $sube('fac', ['tipo_doc' => 'factura_luz']); $sube('fac2', ['notas' => 'Factura de la luz']);
+$sube('a1', ['tipo_doc' => 'foto_anotada', 'notas' => 'Indicaciones: Máquina exterior, Tubos de aerotermia · por la pared del patio']);
+olvidarTodo_(); $r = accFaltaInstalacion_($uR, ['cliente_id' => $c1['id']])['obras'][0]['faltan'];
+$ok($r === ['Marcar en una foto dónde van los depósitos', 'Marcar en una foto dónde va el inversor', 'Marcar en una foto por dónde baja el cable de las placas'], 'la ficha dice lo que queda: ' . implode(' / ', $r));
+$sube('a2', ['tipo_doc' => 'foto_anotada', 'notas' => 'Indicaciones: Depósitos, Inversor, Cable solar']);
+actualizar_('OPERACIONES', $o1['id'], ['modificado' => '2026-12-01 10:00:00']); actualizar_('CLIENTES', $c1['id'], ['modificado' => '2026-12-01 10:00:00']);
+db_()->exec("UPDATE zw_archivos SET subido='2026-12-01 10:00:00'"); $GLOBALS['BAJADOS'] = [];
+[$h, $m] = $tic('2027-01-12 22:00'); $ok($h === [$o1['id']] && count($m) === 1 && $m[0]['to'] === 'fernandogarcia@zerowattios.com', 'con todo, sale la hoja solo a Nando');
+$ok(!array_intersect(['dni', 'fac', 'fac2'], $GLOBALS['BAJADOS']) && in_array('a1', $GLOBALS['BAJADOS'], true), 'nunca facturas ni DNI: ' . implode(',', $GLOBALS['BAJADOS']));
+$f = tempnam('/tmp', 'h'); file_put_contents($f, base64_decode($m[0]['attachments'][0]['base64'] ?? '')); $t = (string)shell_exec('pdftotext -layout ' . escapeshellarg($f) . ' -');
+$ok(str_contains($t, 'MONOFÁSICO') && str_contains($t, 'SUBIR A 7,6 kW (ahora 4,6 kW)') && str_contains($t, 'pared del patio') && !preg_match('/€|12\.?345/', $t), 'PDF con luz e indicaciones, sin precios');
+[$h] = $tic('2027-01-12 22:10'); $ok(!$h, 'no se repite');
+$ok(count(instChoques_(['suministro_fase' => 'mono', 'tipo' => 'fv', 'inversor_modelo' => 'SolaX X3-MEGA'])) === 1, 'avisa si la casa es mono y el inversor tri');
+echo $fallos ? "\n$fallos FALLOS\n" : "\nTodo bien\n"; exit($fallos ? 1 : 0);
