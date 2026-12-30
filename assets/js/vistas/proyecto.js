@@ -9,6 +9,7 @@
 import {h, poner, txt, fechaCorta} from '../util.js';
 import * as api from '../api.js';
 import {tarjeta, marca, aviso, avisoError, confirmar, cargando} from '../ui.js';
+import {tarjetaInstalacion, marcarFoto} from './anotar-foto.js';
 import {tarjetaEnviar, tarjetaCambios, tarjetaAceptacion} from './proyecto-extra.js';
 
 const ESTADOS = {
@@ -267,6 +268,7 @@ export function panelProyecto(cliente) {
                       : h('.sinfoto', '🖼'),
           etiquetaTipo(f, pinta, true),
           h('button.quitar', {title: 'Quitar', onclick: e => quitar(e, f)}, '×'),
+          h('button.abrir', {title: 'Marcar indicaciones', estilo: {right: '63px'}, onclick: e => conEspera(e, () => marcarFoto(cliente, f, pinta))}, '✎'),
           h('button.abrir', {title: 'Descargar',
             onclick: e => conEspera(e, () => abrirArchivo(f))}, '⤓'))))
       : h('p.nota', 'Todavía no hay fotos. Sin al menos una, el proyecto no se pide.');
@@ -361,6 +363,7 @@ export function panelProyecto(cliente) {
 
     poner(caja,
       faltan,
+      tarjetaInstalacion(cliente, fotos, pinta),
       entregado,
       tarjetaEnviar(cliente, proy, proyectos[0], pinta),
       tarjetaCambios(cliente, proy, pinta),

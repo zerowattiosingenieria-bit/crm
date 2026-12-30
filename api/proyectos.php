@@ -196,7 +196,7 @@ const TIPOS_DOC = [
   'foto_contador' => 'Foto de contador', 'foto_caldera' => 'Foto de caldera', 'foto_aerotermia' => 'Foto de aerotermia',
   'foto_placas' => 'Foto de placas', 'foto_inversor' => 'Foto de inversor', 'foto_bateria' => 'Foto de batería',
   'pegatina_equipo' => 'Pegatina / placa del equipo', 'foto_antes' => 'Foto antes de la obra', 'foto_obra' => 'Foto de obra',
-  'foto_danos' => 'Foto de daños',
+  'foto_danos' => 'Foto de daños', 'foto_anotada' => 'Foto con indicaciones',
 ];
 
 function tipoDocDetectado_(array $a): string {

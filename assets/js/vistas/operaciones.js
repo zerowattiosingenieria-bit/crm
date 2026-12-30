@@ -60,6 +60,11 @@ const camposOperacion = (cliente) => [
   {id: 'termostato', et: 'Termostato', tipo: 'select', vacio: 'Por confirmar',
    opciones: [['no', 'No hace falta'], ['inalambrico', 'Inalámbrico'], ['cableado', 'Cableado']], ayuda: 'Sale en la hoja de pedido de aerotermia'},
 
+  {separador: 'Luz de la casa (hoja de instalación)'},
+  {id: 'suministro_fase', et: 'Suministro', tipo: 'select', vacio: 'Por confirmar', opciones: [['mono', 'Monofásico'], ['tri', 'Trifásico']]},
+  {id: 'cuadro_potencia', et: 'Potencia del cuadro', ayuda: 'Interruptor general: amperios o kW'},
+  {id: 'potencia_recomendada', et: 'Potencia recomendada (kW)', tipo: 'numero', paso: '0.01', ayuda: 'Si no hace falta subir, pon la contratada'},
+
   {separador: 'Cierre'},
   {id: 'precio_ajustado', et: '¿Se ha bajado el precio estándar?', tipo: 'select',
    opciones: [['no', 'No, precio de tarifa'], ['si', 'Sí, precio ajustado']],

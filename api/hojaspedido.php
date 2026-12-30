@@ -115,15 +115,22 @@ function hojaFaltan_(array $filas, string $que, array $fotos): array {
   return $r;
 }
 
+/** «Calle Nº Municipio», para el nombre del archivo. */
+function hojaNombreObra_(array $cli, array $o): string {
+  $calle = trim(explode(',', txt_($cli['direccion'] ?? ''))[0]);
+  if (preg_match('/^[^,]+,\s*(\d+\w?)\b/u', txt_($cli['direccion'] ?? ''), $m)) $calle .= ' ' . $m[1];
+  return trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', trim($calle . ' ' . txt_($cli['municipio'] ?? '')))) ?: txt_($o['id']);
+}
+
 /** Imagen lista para el PDF: [ruta JPG/PNG, ancho, alto] o null si no es una imagen que se pueda poner. */
-function hojaImagen_(string $bytes): ?array {
+function hojaImagen_(string $bytes, int $lado = 1800): ?array {
   $i = @getimagesizefromstring($bytes);
   if (!$i) return null;
   $tmp = tempnam(sys_get_temp_dir(), 'zwhoja');
   if (function_exists('imagecreatefromstring')) {
     $im = @imagecreatefromstring($bytes);
     if (!$im) return null;
-    $w = imagesx($im); $h = imagesy($im); $k = min(1, 1800 / max($w, $h));
+    $w = imagesx($im); $h = imagesy($im); $k = min(1, $lado / max($w, $h));
     $nw = max(1, (int)round($w * $k)); $nh = max(1, (int)round($h * $k));
     $o = imagecreatetruecolor($nw, $nh);
     imagefill($o, 0, 0, imagecolorallocate($o, 255, 255, 255));
@@ -252,9 +259,7 @@ function hojaFotos_(string $clienteId): array {
 function enviarHojasPedido_(array $o, bool $completa = false): array {
   $cli = buscar1_('CLIENTES', fn($c) => mismo_($c['id'], $o['cliente_id'] ?? ''));
   if (!$cli) return ['error' => 'sin cliente'];
-  $calle = trim(explode(',', txt_($cli['direccion'] ?? ''))[0]);
-  if (preg_match('/^[^,]+,\s*(\d+\w?)\b/u', txt_($cli['direccion'] ?? ''), $m)) $calle .= ' ' . $m[1];
-  $limpio = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', trim($calle . ' ' . txt_($cli['municipio'] ?? '')))) ?: txt_($o['id']);
+  $limpio = hojaNombreObra_($cli, $o);
   $adj = []; $faltan = []; $que = [];
   foreach (['fv' => 'fotovoltaica', 'aero' => 'aerotermia'] as $k => $nombre) {
     if (!hojaLleva_($o, $k)) continue;
