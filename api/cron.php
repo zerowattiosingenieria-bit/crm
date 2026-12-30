@@ -123,6 +123,10 @@ function ejecutarCron_(string $raiz = ''): array {
     if (function_exists('avisarUrgentesInc_')) {
       try { $tu = avisarUrgentesInc_(); if ($tu) $hecho['urgentes'] = $tu; } catch (Throwable $e) { $hecho['urgentes'] = $e->getMessage(); }
     }
+    /* 30/12/2026 (Nando): hojas de pedido de materiales (FV y aerotermia) de cada venta firmada. */
+    if (function_exists('ticHojasPedido_')) {
+      try { $th = ticHojasPedido_(); if ($th) $hecho['hojas_pedido'] = $th; } catch (Throwable $e) { $hecho['hojas_pedido'] = $e->getMessage(); }
+    }
     /* Gestoría: informe a Nando cuando termina cada visita (gestoria.php). */
     if (function_exists('gestoriaInformeCron_')) {
       try { $tg = gestoriaInformeCron_(); if ($tg) $hecho['gestoria'] = $tg; } catch (Throwable $e) { $hecho['gestoria'] = $e->getMessage(); }
