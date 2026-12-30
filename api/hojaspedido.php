@@ -140,7 +140,7 @@ function hojaImagen_(string $bytes): ?array {
 /** El PDF de una hoja (bytes). $fotos = lista de imágenes en bytes. */
 function hojaPdf_(array $o, array $cli, string $que, array $fotos = []): string {
   require_once __DIR__ . '/lib/fpdf/fpdf.php';
-  $L = fn($s) => (string)@iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', str_replace(['→', '≈'], ['->', '~'], (string)$s));
+  $L = fn($s) => (string)@iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', str_replace(['→', '≈', 'm²'], ['->', '~', 'm2'], (string)$s));
   $NEGRO = [36, 36, 34]; $LIMA = [180, 250, 30]; $VERDE = [94, 140, 0]; $GRIS = [107, 107, 102];
   $pdf = new FPDF('P', 'mm', 'A4');
   $pdf->SetAutoPageBreak(false); $pdf->SetMargins(15, 12, 15);
